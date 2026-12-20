@@ -374,26 +374,8 @@ def bc_vnext_skin(title_name="title", hint_name="hint"):
 
 
 def bc_ucl_menu_skin(title_name="title", hint_name="hint"):
-    """World Cup theme version of the broadcast menu (1300 x 980), any widget names."""
-    return scale_skin_xml((
-        u'<screen position="center,center" size="1300,980" title="SimplySports" backgroundColor="#00000000" flags="wfNoBorder">'
-        u'<eLabel position="0,0" size="1300,980" backgroundColor="#0d1b2e" zPosition="-1" />'
-        u'<eLabel position="0,0" size="1300,4" backgroundColor="#c9a020" zPosition="1" />'
-        u'<eLabel position="0,976" size="1300,4" backgroundColor="#c9a020" zPosition="1" />'
-        u'<eLabel position="0,0" size="4,980" backgroundColor="#c9a020" zPosition="1" />'
-        u'<eLabel position="1296,0" size="4,980" backgroundColor="#c9a020" zPosition="1" />'
-        u'<widget name="{tn}" position="30,20" size="1240,50" font="SimplySportFont;38" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" valign="center" noWrap="1" />'
-        u'<eLabel position="30,75" size="1240,2" backgroundColor="#1a3a6b" />'
-        u'<widget name="list" position="30,90" size="1240,720" scrollbarMode="showOnDemand" transparent="1" />'
-        u'<eLabel position="30,822" size="1240,2" backgroundColor="#1a3a6b" />'
-        u'<widget name="key_red" position="30,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#F44336" transparent="0" zPosition="1" halign="center" valign="center" />'
-        u'<widget name="key_green" position="347,836" size="290,56" font="SimplySportFont;28" foregroundColor="#000000" backgroundColor="#00FF85" transparent="0" zPosition="1" halign="center" valign="center" />'
-        u'<widget name="key_yellow" position="663,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#FFA000" transparent="0" zPosition="1" halign="center" valign="center" />'
-        u'<widget name="key_blue" position="980,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#0055CC" transparent="0" zPosition="1" halign="center" valign="center" />'
-        u'<widget name="{hn}" position="30,898" size="1240,34" font="SimplySportFont;24" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" valign="center" noWrap="1" />'
-        u'<widget name="key_help" position="30,934" size="1240,34" font="SimplySportFont;18" foregroundColor="#8C97A6" backgroundColor="#0d1b2e" transparent="1" halign="center" valign="center" />'
-        u'</screen>'
-    ).format(tn=title_name, hn=hint_name))
+    """World Cup theme menu (v7.6 redesign, see wc_menu_skin; defined further down)."""
+    return wc_menu_skin(title_name, hint_name)
 
 
 def ss_card_menu_skin(title_name="title", hint_name="hint"):
@@ -451,9 +433,7 @@ def ss_card_menu_layout(screen):
     the title starts at the left edge and each key is its label over its underline."""
     try:
         if getattr(screen, "_ss_ucl", False):
-            for k in ("red", "green", "yellow", "blue"):
-                if not screen["key_" + k].getText():
-                    screen["key_" + k].hide()      # no empty coloured boxes
+            wc_menu_layout(screen)                 # v7.6: slanted key tabs; empty keys hidden
             return
         screen["bc_icon"].hide()
         tn, hn = screen._ss_menu_names
@@ -524,9 +504,9 @@ def bc_card_row(raw, line1, line2, strip, picon=None, num=None, ucl=False, compa
     T = eListboxPythonMultiContent.TYPE_TEXT
     if ucl:
         W = BC_UCL_LIST_W
-        card, card_sel, edge, edge_sel = 0x10223A, 0x1A3A6B, 0x1A3A6B, 0xC9A020
-        txt, txt_sel, sub, sub_sel = 0xFFFFFF, 0xFFFFFF, 0xAAB4C3, 0xC9A020
-        chip, chip_ink = 0x071020, 0xC9A020
+        card, card_sel, edge, edge_sel = WC_CARD, WC_CARD_SEL, WC_EDGE, WC_GOLD2
+        txt, txt_sel, sub, sub_sel = 0xFFFFFF, 0xFFFFFF, 0x9AA7BD, WC_GOLD2
+        chip, chip_ink = 0x071020, WC_GOLD2
     else:
         W = BC_LIST_W
         pal = get_club_palette()
@@ -541,7 +521,11 @@ def bc_card_row(raw, line1, line2, strip, picon=None, num=None, ucl=False, compa
     ch = h - 2 * gy
     bw = max(1, sy(2))
     res = [raw]
-    draw_card(res, 0, gy, w, ch, 0, card, card_sel, edge, edge_sel, border_w=bw)
+    if ucl:     # v7.6 World Cup: card with cut corners, gold edge when selected
+        wc_card(res, 0, gy, w, ch, sy(16), edge, edge_sel)
+        wc_card(res, bw, gy + bw, w - 2 * bw, ch - 2 * bw, sy(16) - 1, card, card_sel)
+    else:
+        draw_card(res, 0, gy, w, ch, 0, card, card_sel, edge, edge_sel, border_w=bw)
     if strip is not None:
         res.append((T, bw, gy + bw, sx(6), ch - 2 * bw, 0, RT_HALIGN_CENTER, u"", strip, strip, strip, strip))
     if compact:
@@ -809,7 +793,7 @@ FIREBASE_URL = "https://simplysports-votes-default-rtdb.europe-west1.firebasedat
 # this version (it rejects writes from older ones). See FIREBASE_SETUP.md.
 FIREBASE_WEB_API_KEY = "AIzaSyDTo90doEeXZvHcyB2w71cAKo92Eiq7HZs"   # project simplysports-votes
 FIREBASE_AUTH_FILE = "/etc/enigma2/simplysports_auth.json"
-VERSION = "7.5"
+VERSION = "7.6"
 
 # ==============================================================================
 # UNIVERSAL SKIN RESOLUTION SCALER (720p, 1080p, 1440p, 4K/2160p)
@@ -3424,7 +3408,19 @@ except ImportError:
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-CURRENT_VERSION = "7.5"
+CURRENT_VERSION = "7.6"
+# v7.6: World Cup theme redesigned - "broadcast split" home screen (match list + MATCH FOCUS panel with
+#       win probability / possession, form, venue, TV, goals; filter chips; slanted key tabs), the default
+#       theme's features there too (Match Highlighter, form, Fans Zone / Global halves), new match centre,
+#       highlights, broadcast, favourite and league menus. The theme is now called "Stadium":
+#       competition logo on every match card, bigger crests and team names, card sheen, and
+#       Settings > Stadium Theme Style (accent colour, card shape, card size, backdrop).
+#       Basketball: whole 3-digit scores in MATCH FOCUS / on the cards, and a basketball match centre
+#       (score by quarter, team stats, leaders, top performers, season series, records, live plays).
+#       LEFT/RIGHT page = the cards on screen (highlight keeps its row); Quick Setup offers the Iraq Stars League.
+#       MATCH FOCUS: possession, shots, on target and corners lines with bars for live / finished matches;
+#       scorers listed under their own team; full competition name. Global Soccer Today card: TODAY dashboard
+#       (counts per competition, postponed / cancelled, news). Cards: scorers / win chance after the names.
 # v7.2: Alert Options (which matches/events, quiet hours, exciting games only, spoiler guard, overlay toasts that keep
 # the remote), follow a match, no polling or alerts in standby, on-time reminders, favourite-team and line-ups alerts,
 # timezone-correct fixtures and live match details; result checking after full time, World Cup points by stage,
@@ -7152,6 +7148,40 @@ def _ss_flash_rows(w, h, level, corners=None):
     full = _ss_rgba_row(w, bytes(bytearray([a])) * w, (226, 243, 255))
     if not corners:
         return [full] * h
+    if corners[0] == "round":                # v7.6 Stadium rounded card
+        r = max(1, int(corners[1]))
+        rows = []
+        for y in range(h):
+            dy = (r - y - 0.5) if y < r else ((y + 0.5 - (h - r)) if y >= h - r else 0)
+            ins = int(round(r - math.sqrt(max(0.0, r * r - dy * dy)))) if dy > 0 else 0
+            if ins <= 0:
+                rows.append(full)
+                continue
+            ins = min(ins, w // 2)
+            alpha = bytearray(bytes(bytearray([a])) * w)
+            alpha[:ins] = bytes(bytearray(ins))
+            alpha[w - ins:] = bytes(bytearray(ins))
+            rows.append(_ss_rgba_row(w, bytes(alpha), (226, 243, 255)))
+        return rows
+    if corners[0] == "cut":                  # v7.6 World Cup card: top-left / bottom-right cut
+        c = int(corners[1])
+        rows = []
+        for y in range(h):
+            if y < c:
+                ins, right = c - y, False
+            elif y >= h - c:
+                ins, right = y - (h - c) + 1, True
+            else:
+                rows.append(full)
+                continue
+            ins = min(ins, w)
+            alpha = bytearray(bytes(bytearray([a])) * w)
+            if right:
+                alpha[w - ins:] = bytes(bytearray(ins))
+            else:
+                alpha[:ins] = bytes(bytearray(ins))
+            rows.append(_ss_rgba_row(w, bytes(alpha), (226, 243, 255)))
+        return rows
     rx, ry = corners
     rows = []
     for y in range(h):
@@ -7187,7 +7217,7 @@ def ss_hl_pixmap(kind, w, h, level, corners=None):
             if not os.path.isdir(SS_HL_FX_DIR):
                 os.makedirs(SS_HL_FX_DIR)
             path = os.path.join(SS_HL_FX_DIR, "v2_%s_%dx%d_%d%s.png" % (
-                kind, w, h, key[3], ("_r%dx%d" % corners) if corners else ""))
+                kind, w, h, key[3], ("_r%sx%s" % corners) if corners else ""))
             if not os.path.exists(path):
                 if kind == "glare":
                     rows = _ss_glare_rows(w, h, level)
@@ -7211,10 +7241,18 @@ def ss_hl_rect(entry, ucl=False, list_w=0):
         status = entry[0]
     except Exception:
         return None
-    if ucl:
+    if ucl:                                   # v7.6 World Cup cards
         if status in ("INFO", "LEAGUE_HEADER"):
             return None
-        return (0, 0, list_w or SCREEN_WIDTH, sy(90), None)
+        W, H = sx(WC_LIST_W), sy(WC_ROW_H)
+        bw = max(2, sy(3))
+        y, h = sy(5), H - sy(10)
+        if status == "NAV_SPLIT":
+            gap = sx(16)
+            half = (W - gap) // 2
+            x = 0 if (len(entry) > 5 and entry[5] == "fans") else half + gap
+            return (x + bw, y + bw, half - 2 * bw, h - 2 * bw, _wc_hl_corners())
+        return (bw, y + bw, W - 2 * bw, h - 2 * bw, _wc_hl_corners())
     if status == "INFO":
         return None
     kit = False
@@ -7246,6 +7284,12 @@ def ss_hl_rect(entry, ucl=False, list_w=0):
     return (x + bw, y + bw, w - 2 * bw, h - 2 * bw, corners)
 
 
+def _wc_hl_corners():
+    """Flash mask of a Stadium card in the chosen shape."""
+    s = wc_style("shape")
+    return None if s == "square" else (s, sy(20) - 1)
+
+
 def ss_hl_frames(mode, rect):
     """[(cell or None, ms), ...] - one run of the effect over rect."""
     x, y, w, h, corners = rect
@@ -7262,7 +7306,7 @@ def ss_hl_frames(mode, rect):
     if mode != "glare":
         return []
     bw = min(w // 2, max(sx(150), int(h * 2.1)))
-    rx = corners[0] if corners else 0
+    rx = (corners[1] if corners[0] in ("cut", "round") else corners[0]) if corners else 0
     x0, x1 = x + rx, x + w - rx - bw
     if x1 <= x0:
         return []
@@ -8922,6 +8966,824 @@ def RacingSessionRow(session_type, session_status, broadcast, time_str, theme_mo
     except: return []
 
 
+# ==============================================================================
+# v7.6 WORLD CUP THEME - "Broadcast split" home screen
+# Shapes are built from list cells (rows: colour + selected colour, so they follow
+# the selection and the GLES shim) or from small RGBA PNGs made once per size in
+# /tmp (panels, chips, key tabs: blended over the stadium photo).
+# ==============================================================================
+WC_NAVY = 0x07101F
+WC_CARD = 0x0E1E3A
+WC_CARD_SEL = 0x1A3460
+WC_EDGE = 0x1C3358
+WC_LINE = 0x24406A
+WC_GOLD = 0xC9A020
+WC_GOLD2 = 0xF0C860
+WC_RED = 0xFF3B3B
+WC_CYAN = 0x00B4FF
+WC_TEXT = 0xFFFFFF
+WC_DIM = 0x9AA7BD
+WC_ROW_H = 112
+WC_LIST_W = 1072
+WC_SHAPE_DIR = "/tmp/simplysports/wc"
+_WC_SHAPES = {}
+
+for _k, _v in {
+    "MATCH FOCUS":       {"ar": u"\u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629 \u0641\u064a \u0627\u0644\u0648\u0627\u062c\u0647\u0629"},
+    "WIN PROBABILITY":   {"ar": u"\u0627\u062d\u062a\u0645\u0627\u0644 \u0627\u0644\u0641\u0648\u0632"},
+    "POSSESSION":        {"ar": u"\u0627\u0644\u0627\u0633\u062a\u062d\u0648\u0627\u0630"},
+    "FORM":              {"ar": u"\u0622\u062e\u0631 \u0627\u0644\u0646\u062a\u0627\u0626\u062c"},
+    "VENUE":             {"ar": u"\u0627\u0644\u0645\u0644\u0639\u0628"},
+    "ON TV":             {"ar": u"\u0627\u0644\u0642\u0646\u0627\u0629"},
+    "GOALS":             {"ar": u"\u0627\u0644\u0623\u0647\u062f\u0627\u0641"},
+    "SHOTS (ON TARGET)": {"ar": u"\u0627\u0644\u062a\u0633\u062f\u064a\u062f\u0627\u062a (\u0639\u0644\u0649 \u0627\u0644\u0645\u0631\u0645\u0649)"},
+    "COMPETITION":       {"ar": u"\u0627\u0644\u0628\u0637\u0648\u0644\u0629"},
+    "NEWS":              {"ar": u"\u0623\u062e\u0628\u0627\u0631"},
+    "KICK-OFF":          {"ar": u"\u0627\u0644\u0627\u0646\u0637\u0644\u0627\u0642"},
+    "FULL TIME":         {"ar": u"\u0646\u0647\u0627\u064a\u0629 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629"},
+    "TODAY":             {"ar": u"\u0627\u0644\u064a\u0648\u0645"},
+    "UPCOMING":          {"ar": u"\u0627\u0644\u0642\u0627\u062f\u0645\u0629"},
+    "FINISHED":          {"ar": u"\u0627\u0644\u0645\u0646\u062a\u0647\u064a\u0629"},
+    "Draw":              {"ar": u"\u062a\u0639\u0627\u062f\u0644"},
+    "in":                {"ar": u"\u0628\u0639\u062f"},
+    "Starting soon":     {"ar": u"\u062a\u0628\u062f\u0623 \u0642\u0631\u064a\u0628\u0627\u064b"},
+    "OK: Open":          {"ar": u"OK: \u0641\u062a\u062d"},
+    "OK: Match centre":  {"ar": u"OK: \u0645\u0631\u0643\u0632 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629"},
+    "Predict today's scores and cheer your team": {"ar": u"\u062a\u0648\u0642\u0639 \u0646\u062a\u0627\u0626\u062c \u0627\u0644\u064a\u0648\u0645 \u0648\u0634\u062c\u0651\u0639 \u0641\u0631\u064a\u0642\u0643"},
+}.items():
+    TRANSLATIONS.setdefault(_k, _v)
+
+
+# ------------------------------------------------------------------ PNG shapes
+def _wc_span(row, L, R, rgba, w):
+    """Paint [L, R) of a row (float edges; the edge pixels get partial alpha)."""
+    if R <= L:
+        return
+    L = max(0.0, L)
+    R = min(float(w), R)
+    fl = int(math.ceil(L))
+    fr = int(math.floor(R))
+    if fr > fl:
+        row[fl * 4:fr * 4] = bytes(bytearray(rgba)) * (fr - fl)
+    for px, cov in ((fl - 1, fl - L), (fr, R - fr)):
+        if 0 <= px < w and cov > 0.02 and not (fl - 1 == fr):
+            row[px * 4:px * 4 + 4] = bytes(bytearray((rgba[0], rgba[1], rgba[2], int(rgba[3] * min(1.0, cov)))))
+
+
+def _wc_bounds(kind, w, h, y, i, cut):
+    """(L, R) of the shape's row y, inset by i px, or None."""
+    yc = y + 0.5
+    if yc < i or yc > h - i:
+        return None
+    if kind == "cut":           # top-left and bottom-right corners cut at 45 degrees
+        k = i * 0.4142
+        return (max(float(i), cut + k - yc), min(float(w - i), w + h - cut - k - yc))
+    if kind == "slant":         # parallelogram leaning right
+        off = cut * (1.0 - yc / float(h))
+        return (off + i, w - cut + off - i)
+    if kind == "round":         # rounded rectangle, corner radius = cut
+        r = float(max(1, min(cut, h // 2, w // 2)))
+        rr = r - i
+        dy = (r - yc) if yc < r else ((yc - (h - r)) if yc > h - r else 0.0)
+        if dy <= 0:
+            return (float(i), float(w - i))
+        if dy >= rr:
+            return None
+        d = r - math.sqrt(max(0.0, rr * rr - dy * dy))
+        return (d, w - d)
+    if kind == "pill":
+        r = h / 2.0
+        dy = abs(yc - r)
+        rr = r - i
+        if dy >= rr:
+            return None
+        d = rr - math.sqrt(max(0.0, rr * rr - dy * dy))
+        return (i + d, w - i - d)
+    return (float(i), float(w - i))
+
+
+def wc_shape_png(kind, w, h, fill, edge=None, bw=0, cut=0, fade=None):
+    """Path of an RGBA PNG: shape kind ('cut', 'slant', 'pill', 'rect'), fill and edge
+    (r, g, b, a); fade = (top alpha, bottom alpha) for the fill."""
+    key = "%s_%dx%d_%s_%s_%d_%d_%s" % (kind, w, h, "%02x%02x%02x%02x" % tuple(fill),
+                                       ("%02x%02x%02x%02x" % tuple(edge)) if edge else "-", bw, cut,
+                                       ("%d-%d" % fade) if fade else "-")
+    path = os.path.join(WC_SHAPE_DIR, "v1_" + key + ".png")
+    if os.path.exists(path):
+        return path
+    if not os.path.isdir(WC_SHAPE_DIR):
+        os.makedirs(WC_SHAPE_DIR)
+    rows = []
+    for y in range(h):
+        row = bytearray(4 * w)
+        f = fill
+        if fade:
+            t = y / float(max(1, h - 1))
+            f = (fill[0], fill[1], fill[2], int(fade[0] + (fade[1] - fade[0]) * t))
+        ob = _wc_bounds(kind, w, h, y, 0, cut)
+        if ob:
+            if edge and bw > 0:
+                _wc_span(row, ob[0], ob[1], edge, w)
+                ib = _wc_bounds(kind, w, h, y, bw, cut)
+                if ib:
+                    _wc_span(row, ib[0], ib[1], f, w)
+            else:
+                _wc_span(row, ob[0], ob[1], f, w)
+        rows.append(row)
+    _ss_png_rgba(path, w, h, rows)
+    return path
+
+
+def wc_set_shape(screen, name, kind, fill, edge=None, bw=0, cut=0, fade=None):
+    """Draw a shape PNG into the Pixmap widget `name` at its real size."""
+    try:
+        inst = screen[name].instance
+        if inst is None:
+            return False
+        sz = inst.size()
+        w, h = sz.width(), sz.height()
+        if w <= 0 or h <= 0:
+            return False
+        p = wc_shape_png(kind, w, h, fill, edge, bw, cut, fade)
+        pix = _WC_SHAPES.get(p)
+        if pix is None:
+            pix = LoadPixmap(path=p, cached=False)
+            if len(_WC_SHAPES) > 40:
+                _WC_SHAPES.clear()
+            _WC_SHAPES[p] = pix
+        if pix:
+            inst.setPixmap(pix)
+            screen[name].show()
+            return True
+    except Exception as e:
+        log_dbg("WC shape %s: %s" % (name, e))
+    return False
+
+
+# ------------------------------------------------------------------ list rows
+# ------------------------------------------------------------------ v7.6 Stadium styles
+WC_STYLE_CHOICES = (
+    ("accent", ("gold", "emerald", "crimson", "sky", "violet")),
+    ("shape", ("cut", "round", "square")),
+    ("size", ("large", "compact")),
+    ("backdrop", ("photo", "night", "pitch")),
+)
+WC_STYLE_LABELS = {
+    "gold": "Gold", "emerald": "Emerald", "crimson": "Crimson", "sky": "Sky", "violet": "Violet",
+    "cut": "Cut corners", "round": "Rounded", "square": "Square",
+    "large": "Large (5 big cards)", "compact": "Compact (6 cards)",
+    "photo": "Stadium photo", "night": "Night", "pitch": "Pitch",
+    "accent": "Accent colour", "shape": "Card shape", "size": "Card size", "backdrop": "Backdrop",
+}
+WC_ACCENTS = {
+    "gold": ((201, 160, 32), (240, 200, 96)),
+    "emerald": ((0, 168, 107), (72, 226, 160)),
+    "crimson": ((200, 30, 60), (255, 104, 128)),
+    "sky": ((0, 140, 220), (100, 205, 255)),
+    "violet": ((128, 72, 220), (190, 150, 255)),
+}
+WC_ROW_SIZES = {"large": 132, "compact": 112}
+
+for _k, _v in {
+    "Stadium":              {"ar": u"\u0627\u0644\u0645\u0644\u0639\u0628"},
+    "Stadium Theme Style":  {"ar": u"\u0645\u0638\u0647\u0631 \u062b\u064a\u0645 \u0627\u0644\u0645\u0644\u0639\u0628"},
+    "Accent colour":        {"ar": u"\u0644\u0648\u0646 \u0627\u0644\u062a\u0645\u064a\u064a\u0632"},
+    "Card shape":           {"ar": u"\u0634\u0643\u0644 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a"},
+    "Card size":            {"ar": u"\u062d\u062c\u0645 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a"},
+    "Backdrop":             {"ar": u"\u0627\u0644\u062e\u0644\u0641\u064a\u0629"},
+    "Gold":                 {"ar": u"\u0630\u0647\u0628\u064a"},
+    "Emerald":              {"ar": u"\u0632\u0645\u0631\u062f\u064a"},
+    "Crimson":              {"ar": u"\u0642\u0631\u0645\u0632\u064a"},
+    "Sky":                  {"ar": u"\u0633\u0645\u0627\u0648\u064a"},
+    "Violet":               {"ar": u"\u0628\u0646\u0641\u0633\u062c\u064a"},
+    "Cut corners":          {"ar": u"\u0632\u0648\u0627\u064a\u0627 \u0645\u0642\u0637\u0648\u0639\u0629"},
+    "Rounded":              {"ar": u"\u0632\u0648\u0627\u064a\u0627 \u0645\u0633\u062a\u062f\u064a\u0631\u0629"},
+    "Square":               {"ar": u"\u0645\u0631\u0628\u0639\u0629"},
+    "Large (5 big cards)":  {"ar": u"\u0643\u0628\u064a\u0631 (5 \u0628\u0637\u0627\u0642\u0627\u062a)"},
+    "Compact (6 cards)":    {"ar": u"\u0645\u062f\u0645\u062c (6 \u0628\u0637\u0627\u0642\u0627\u062a)"},
+    "Stadium photo":        {"ar": u"\u0635\u0648\u0631\u0629 \u0627\u0644\u0645\u0644\u0639\u0628"},
+    "Night":                {"ar": u"\u0644\u064a\u0644\u064a"},
+    "Pitch":                {"ar": u"\u0623\u0631\u0636\u064a\u0629 \u0627\u0644\u0645\u0644\u0639\u0628"},
+    "SHOTS":                {"ar": u"\u0627\u0644\u062a\u0633\u062f\u064a\u062f\u0627\u062a"},
+    "ON TARGET":            {"ar": u"\u0639\u0644\u0649 \u0627\u0644\u0645\u0631\u0645\u0649"},
+    "CORNERS":              {"ar": u"\u0627\u0644\u0631\u0643\u0646\u064a\u0627\u062a"},
+}.items():
+    TRANSLATIONS.setdefault(_k, _v)
+
+
+def wc_style(key):
+    """The saved Stadium style choice for key ('accent', 'shape', 'size', 'backdrop')."""
+    opts = dict(WC_STYLE_CHOICES)[key]
+    v = getattr(global_sports_monitor, "wc_" + key, opts[0]) if "global_sports_monitor" in globals() else opts[0]
+    return v if v in opts else opts[0]
+
+
+def wc_style_label(key, value=None):
+    return _t(WC_STYLE_LABELS.get(value or wc_style(key), value or ""))
+
+
+def wc_apply_style():
+    """Set the module colours / row height from the saved style."""
+    global WC_GOLD, WC_GOLD2, WC_ROW_H
+    a1, a2 = WC_ACCENTS[wc_style("accent")]
+    WC_GOLD = (a1[0] << 16) | (a1[1] << 8) | a1[2]
+    WC_GOLD2 = (a2[0] << 16) | (a2[1] << 8) | a2[2]
+    WC_ROW_H = WC_ROW_SIZES[wc_style("size")]
+
+
+def wc_acc(alpha=255, bright=False):
+    """Accent colour as (r, g, b, a)."""
+    c = WC_ACCENTS[wc_style("accent")][1 if bright else 0]
+    return (c[0], c[1], c[2], alpha)
+
+
+def wc_kind():
+    """PNG shape kind for panels / plates / chips-like boxes."""
+    return {"cut": "cut", "round": "round", "square": "rect"}[wc_style("shape")]
+
+
+def wc_skin_colours(xml):
+    """Swap the design gold of a Stadium skin for the chosen accent."""
+    a1, a2 = WC_ACCENTS[wc_style("accent")]
+    if wc_style("accent") == "gold":
+        return xml
+    sub = {"f0c860": "%02X%02X%02X" % a2, "c9a020": "%02X%02X%02X" % a1}
+    # colour attributes only (#RRGGBB / #AARRGGBB), never picture file names
+    return re.sub(r'#([0-9A-Fa-f]{2})?(F0C860|C9A020|f0c860|c9a020)\b',
+                  lambda m: "#" + (m.group(1) or "") + sub[m.group(2).lower()], xml)
+
+
+def wc_card(res, x, y, w, h, cut, c, c_sel):
+    """A card in the chosen shape (cut corners / rounded / square) from list cells."""
+    shape = wc_style("shape")
+    if shape == "cut":
+        return wc_chamfer(res, x, y, w, h, cut, c, c_sel)
+    T = eListboxPythonMultiContent.TYPE_TEXT
+
+    def band(bx, by, bw_, bh):
+        if bw_ > 0 and bh > 0:
+            res.append((T, bx, by, bw_, bh, 0, RT_HALIGN_CENTER, "", c, c_sel, c, c_sel))
+    if shape == "square":
+        band(x, y, w, h)
+        return
+    r = max(0, min(cut, h // 2, w // 2))
+    step = max(1, sy(2))
+    d = 0
+    while d < r:
+        bh = min(step, r - d)
+        q = (r - d - bh / 2.0) / float(r)
+        ins = int(round(r * (1.0 - math.sqrt(max(0.0, 1.0 - q * q)))))
+        band(x + ins, y + d, w - 2 * ins, bh)
+        band(x + ins, y + h - d - bh, w - 2 * ins, bh)
+        d += bh
+    band(x, y + r, w, h - 2 * r)
+
+
+_WC_ROW_PIX = {}
+
+
+def wc_sheen(res, x, y, w, h, cut):
+    """Soft light on the top half of a card (blended picture cell)."""
+    try:
+        hh = max(2, h // 2)
+        kind = wc_kind()
+        p = wc_shape_png(kind, w, hh, (255, 255, 255, 30), cut=cut if kind != "rect" else 0, fade=(30, 0))
+        pix = _WC_ROW_PIX.get(p)
+        if pix is None:
+            pix = LoadPixmap(path=p, cached=False)
+            if len(_WC_ROW_PIX) > 12:
+                _WC_ROW_PIX.clear()
+            _WC_ROW_PIX[p] = pix
+        if pix:
+            res.append((eListboxPythonMultiContent.TYPE_PIXMAP_ALPHABLEND, x, y, w, hh, pix))
+    except Exception:
+        pass
+
+
+def wc_backdrop_png(kind, w, h):
+    """Full-screen backdrop: 'night' (deep navy gradient with an accent glow line) or
+    'pitch' (mown-grass stripes darkening to the edges)."""
+    a1 = WC_ACCENTS[wc_style("accent")][0]
+    key = "%s_%dx%d_%02x%02x%02x" % (kind, w, h, a1[0], a1[1], a1[2])
+    path = os.path.join(WC_SHAPE_DIR, "v1_bd_" + key + ".png")
+    if os.path.exists(path):
+        return path
+    if not os.path.isdir(WC_SHAPE_DIR):
+        os.makedirs(WC_SHAPE_DIR)
+    rows = []
+    if kind == "pitch":
+        n = 12
+        seg = [w // n + (1 if i < w % n else 0) for i in range(n)]
+        for y in range(h):
+            t = abs(y - h * 0.45) / (h * 0.55)
+            f = max(0.35, 1.0 - 0.6 * t * t)
+            ca = bytes(bytearray((int(18 * f), int(70 * f), int(40 * f), 255)))
+            cb = bytes(bytearray((int(14 * f), int(58 * f), int(33 * f), 255)))
+            rows.append(b"".join((ca if i % 2 == 0 else cb) * s for i, s in enumerate(seg)))
+    else:
+        glow_y = int(h * 0.12)
+        for y in range(h):
+            t = y / float(max(1, h - 1))
+            c = [int(12 + (4 - 12) * t), int(26 + (9 - 26) * t), int(51 + (19 - 51) * t)]
+            g = max(0.0, 1.0 - abs(y - glow_y) / (h * 0.08))
+            c = [min(255, int(c[k] + a1[k] * 0.22 * g)) for k in range(3)]
+            rows.append(bytes(bytearray((c[0], c[1], c[2], 255))) * w)
+    _ss_png_rgba(path, w, h, rows)
+    return path
+
+
+def wc_chamfer(res, x, y, w, h, cut, c, c_sel):
+    """A box with its top-left and bottom-right corners cut at 45 degrees, made of
+    list cells (colour + selected colour)."""
+    T = eListboxPythonMultiContent.TYPE_TEXT
+    step = max(1, sy(2))
+    cut = max(0, min(cut, h // 2, w // 2))
+
+    def band(bx, by, bw_, bh):
+        if bw_ > 0 and bh > 0:
+            res.append((T, bx, by, bw_, bh, 0, RT_HALIGN_CENTER, "", c, c_sel, c, c_sel))
+    d = 0
+    while d < cut:
+        bh = min(step, cut - d)
+        band(x + cut - d - bh // 2, y + d, w - (cut - d - bh // 2), bh)
+        d += bh
+    band(x, y + cut, w, h - 2 * cut)
+    d = 0
+    while d < cut:
+        bh = min(step, cut - d)
+        ins = d + (bh + 1) // 2
+        band(x, y + h - cut + d, w - ins, bh)
+        d += bh
+
+
+def _wc_text(res, x, y, w, h, font, flags, text, fg, fg_sel=None):
+    res.append((eListboxPythonMultiContent.TYPE_TEXT, x, y, w, h, font, flags, text,
+                fg, fg if fg_sel is None else fg_sel))
+
+
+def _wc_fill(res, x, y, w, h, c, c_sel=None):
+    c_sel = c if c_sel is None else c_sel
+    res.append((eListboxPythonMultiContent.TYPE_TEXT, x, y, w, h, 0, RT_HALIGN_CENTER, "", c, c_sel, c, c_sel))
+
+
+def _wc_logo(res, path, x, y, s):
+    if path and path in GLOBAL_VALID_LOGO_PATHS:
+        pix = get_scaled_pixmap(path, s, s)
+        if pix:
+            res.append((eListboxPythonMultiContent.TYPE_PIXMAP_ALPHATEST, x, y, s, s, pix))
+
+
+def _wc_scores(e):
+    """(home, away) goals of an entry, or None."""
+    hs, as_ = e[10], e[11]
+    st = e[0]
+    txt = u"%s" % (e[3] or "")
+    if st in ("LIVE", "FIN") or "-" in txt.replace(" ", "")[1:2]:
+        try:
+            if isinstance(hs, int) and isinstance(as_, int) and (st in ("LIVE", "FIN") or hs or as_):
+                return hs, as_
+            p = [t.strip() for t in txt.split("-")]
+            if len(p) == 2 and p[0].isdigit() and p[1].isdigit():
+                return int(p[0]), int(p[1])
+        except Exception:
+            pass
+    return None
+
+
+def wc_status_label(status):
+    return {"LIVE": _t("LIVE"), "FIN": _t("FULL TIME"), "SCH": _t("KICK-OFF")}.get(status, _t(status) if status else u"")
+
+
+def WCListEntry(entry, alpha=0):
+    """Stadium theme row (v7.6): match card in the chosen shape and size, Fans Zone /
+    Global halves, league strip or info card. Same entry tuple as VNextListEntry."""
+    try:
+        e = list(entry) + [None] * max(0, 34 - len(entry))
+        status = e[0]
+        res = [entry]
+        a = (int(alpha) & 0xFF) << 24
+        a_sel = ((int(alpha) // 2) & 0xFF) << 24
+        large = wc_style("size") == "large"
+        W, H = sx(WC_LIST_W), sy(WC_ROW_H)
+        cy0, ch = sy(5), H - sy(10)
+        cut = sy(20)
+        bw = max(2, sy(3))
+        CEN = RT_HALIGN_CENTER | RT_VALIGN_CENTER
+        LFT = RT_HALIGN_LEFT | RT_VALIGN_CENTER
+        RGT = RT_HALIGN_RIGHT | RT_VALIGN_CENTER
+        f_name = 4 if large else 1
+
+        if status == "INFO":
+            wc_card(res, 0, cy0, W, ch, cut, WC_EDGE | a, WC_GOLD2)
+            wc_card(res, bw, cy0 + bw, W - 2 * bw, ch - 2 * bw, cut - 1, WC_CARD | a, WC_CARD_SEL | a_sel)
+            _wc_text(res, sx(40), cy0, W - sx(80), ch, 1, CEN, u"%s" % (e[2] or ""), WC_DIM, WC_TEXT)
+            return res
+
+        if status == "LEAGUE_HEADER":
+            sh = sy(60 if large else 56)
+            sy0 = H - sh - sy(6)
+            wc_card(res, 0, sy0, W, sh, sy(14), WC_NAVY | a, WC_CARD_SEL | a_sel)
+            _wc_fill(res, 0, sy0, sx(8), sh, WC_GOLD, WC_GOLD2)
+            _wc_fill(res, sx(8), sy0 + sh - sy(2), W - sx(8), sy(2), WC_LINE, WC_GOLD)
+            x = sx(26)
+            if e[14] and e[14] in GLOBAL_VALID_LOGO_PATHS:
+                _wc_logo(res, e[14], x, sy0 + (sh - sy(42)) // 2, sy(42))
+                x += sy(42) + sx(14)
+            _wc_text(res, x, sy0, W - x - sx(260), sh, f_name, LFT, u"%s" % (e[2] or ""), WC_GOLD2, WC_TEXT)
+            _wc_text(res, W - sx(260), sy0, sx(240), sh, 3, RGT, u"%s" % (e[3] or ""), WC_DIM, WC_GOLD2)
+            return res
+
+        if status in ("NAV_SPLIT", "NAV_CARD"):
+            if status == "NAV_SPLIT":
+                gap = sx(16)
+                half = (W - gap) // 2
+                parts = [(0, "fans", _t("Fans Zone"), _t("Predict today's scores and cheer your team"), _t("ENTER \u2794")),
+                         (half + gap, "nav", u"%s" % (e[2] or ""), u"%s" % (e[4] or ""), u"%s" % (e[3] or ""))]
+                focus = e[5] if e[5] in ("fans", "nav") else "nav"
+            else:
+                half = W
+                parts = [(0, "card", u"%s" % (e[2] or ""), u"%s" % (e[4] or ""), u"%s" % (e[3] or ""))]
+                focus = "card"
+            for (x, key, title, sub, cta) in parts:
+                on = key == focus
+                wc_card(res, x, cy0, half, ch, cut, (WC_GOLD if on else WC_EDGE) | (0 if on else a), WC_GOLD2 if on else WC_EDGE)
+                wc_card(res, x + bw, cy0 + bw, half - 2 * bw, ch - 2 * bw, cut - 1,
+                        (WC_CARD_SEL if on else WC_CARD) | a, (WC_GOLD if on else WC_CARD) | (0 if on else a_sel))
+                wc_sheen(res, x + bw, cy0 + bw, half - 2 * bw, ch - 2 * bw, cut - 1)
+                t_fg, t_sel = (WC_TEXT, WC_NAVY) if on else (WC_DIM, WC_DIM)
+                s_fg, s_sel = (WC_GOLD2, WC_NAVY) if on else (WC_DIM, WC_DIM)
+                ty = cy0 + (ch - sy(88)) // 2
+                _wc_text(res, x + sx(34), ty, half - sx(170), sy(48), f_name, LFT, title, t_fg, t_sel)
+                _wc_text(res, x + sx(34), ty + sy(52), half - sx(60), sy(32), 3, LFT, sub, s_fg, s_sel)
+                _wc_text(res, x + half - sx(150), ty, sx(120), sy(48), 3, RGT, cta, s_fg, s_sel)
+            return res
+
+        # ---------------------------------------------------------- match card
+        live, fin = status == "LIVE", status == "FIN"
+        wc_card(res, 0, cy0, W, ch, cut, WC_EDGE | a, (WC_RED if live else WC_GOLD2))
+        wc_card(res, bw, cy0 + bw, W - 2 * bw, ch - 2 * bw, cut - 1, WC_CARD | a, WC_CARD_SEL | a_sel)
+        wc_sheen(res, bw, cy0 + bw, W - 2 * bw, ch - 2 * bw, cut - 1)
+        # accent underline, shown only on the selected card
+        _wc_fill(res, cut + sx(8), cy0 + ch - bw - sy(4), W - 2 * cut - sx(16), sy(3), WC_CARD | a, WC_RED if live else WC_GOLD2)
+        if live:
+            _wc_fill(res, bw, cy0 + cut, sx(5), ch - 2 * cut, WC_RED, WC_RED)
+        # kick-off / minute + status on the left, competition logo to its right
+        col_x, col_w = sx(6), sx(128)
+        lg = sy(48 if large else 40)
+        lx = sx(140)
+        div_x = sx(198)
+        if e[14] and e[14] in GLOBAL_VALID_LOGO_PATHS:
+            _wc_logo(res, e[14], lx, cy0 + (ch - lg) // 2, lg)
+        else:
+            col_w = sx(186)
+        t_txt = u"%s" % (e[5] or "")
+        lbl = wc_status_label(status)
+        if live and u" - " in t_txt:          # basketball / hockey: "6:42 - 3rd" -> clock big, period small
+            t_txt, per = [p.strip() for p in t_txt.split(u" - ", 1)]
+            lbl = u"%s \u2022 %s" % (per.upper(), _t("LIVE"))
+        n = len(t_txt)
+        t_font = 2 if n <= 5 else (1 if n <= 8 else 3)
+        tc = WC_RED if live else (WC_DIM if fin else WC_GOLD2)
+        t_h = sy(44 if large else 38)
+        lbl_h = sy(24)
+        ty = cy0 + max(0, (ch - t_h - lbl_h) // 2)
+        _wc_text(res, col_x, ty, col_w, t_h, t_font, CEN, t_txt, tc, (WC_RED if live else WC_TEXT if fin else WC_GOLD2))
+        _wc_text(res, col_x, ty + t_h, col_w, lbl_h, 3, CEN, lbl, (WC_RED if live else WC_DIM), (WC_RED if live else WC_GOLD2))
+        _wc_fill(res, div_x, cy0 + sy(16), max(1, sx(2)), ch - sy(32), WC_LINE, WC_GOLD)
+        # teams: crest + name on their own line
+        sc = _wc_scores(e)
+        h_win = sc and fin and sc[0] > sc[1]
+        a_win = sc and fin and sc[1] > sc[0]
+        glow = e[30]
+        crest = sy(50 if large else 38)
+        line_h = (ch - sy(12)) // 2
+        crest_x = div_x + sx(18)
+        name_x = crest_x + crest + sx(14)
+        names_w = W - name_x - sx(190)
+        lines = ((cy0 + sy(6), e[8], e[2], e[15], "home", h_win, a_win),
+                 (cy0 + sy(6) + line_h, e[9], e[4], e[16], "away", a_win, h_win))
+        # the room after each name: that team's scorers (live / final) or its win chance (upcoming)
+        side_info = {"home": u"", "away": u""}
+        try:
+            if sc:
+                hg, ag = wc_goals_by_side(e[32], max_lines=99)
+                side_info = {"home": _wc_scorer_tail(hg), "away": _wc_scorer_tail(ag)}
+            elif status == "SCH":
+                hp_, ap_ = float(e[27] or 0), float(e[28] or 0)
+                if hp_ > 0 or ap_ > 0:
+                    side_info = {"home": u"%s %d%%" % (_t("WIN"), round(hp_)), "away": u"%s %d%%" % (_t("WIN"), round(ap_))}
+        except Exception:
+            pass
+        name_px = (0.60 if large else 0.62) * sf(34 if large else 28)
+        for (y0, logo, name, reds, side, won, lost) in lines:
+            _wc_logo(res, logo, crest_x, y0 + (line_h - crest) // 2, crest)
+            fg = WC_GOLD2 if glow == side else (WC_DIM if lost else WC_TEXT)
+            _wc_text(res, name_x, y0, names_w, line_h, f_name, LFT, u"%s" % (name or ""), fg, WC_GOLD2 if (glow == side or won) else WC_TEXT)
+            info = side_info.get(side) or u""
+            info_r = W - sx((165 if int(reds or 0) > 0 else 130) if sc else 130)   # clear of the red card / form dots
+            if info:
+                ix = name_x + int(len(u"%s" % (name or "")) * name_px) + sx(24)
+                room = info_r - ix
+                fit = int(room / (0.56 * sf(21)))
+                if fit >= 6:
+                    if len(info) > fit:
+                        info = u"\u2026" + info[-(fit - 1):]
+                    _wc_text(res, ix, y0, room, line_h, 5, RGT, info, WC_DIM, WC_GOLD2)
+            try:
+                if int(reds or 0) > 0:
+                    rp = get_event_pixmap('red')
+                    if rp:
+                        res.append((eListboxPythonMultiContent.TYPE_PIXMAP_ALPHATEST, W - sx(140), y0 + (line_h - sy(18)) // 2, sx(15), sy(18), rp))
+            except Exception:
+                pass
+        if sc:
+            wide = max(len(str(v)) for v in sc) >= 3          # basketball: 3-digit scores
+            bxw = sx((66 if large else 60) + (26 if wide else 0))
+            bxh = min(line_h - sy(6), sy(48 if large else 38))
+            for k, v in enumerate(sc):
+                bx = W - sx(30) - bxw
+                by = lines[k][0] + (line_h - bxh) // 2
+                won = fin and ((k == 0 and sc[0] > sc[1]) or (k == 1 and sc[1] > sc[0]))
+                _wc_fill(res, bx, by, bxw, bxh, WC_LINE if won else 0x060E1C, WC_GOLD if won else 0x0B1A36)
+                _wc_fill(res, bx + 1, by + 1, bxw - 2, bxh - 2, 0x060E1C, 0x0B1A36)
+                _wc_text(res, bx, by, bxw, bxh, f_name, CEN, str(v), WC_GOLD2 if won else WC_TEXT, WC_GOLD2 if won else WC_TEXT)
+        else:
+            for k, form in ((0, e[25]), (1, e[26])):
+                ss_form_dots(res, W - sx(30), lines[k][0] + (line_h - sy(10)) // 2, form, 'right')
+        return res
+    except Exception as ex:
+        log_dbg("WCListEntry: %s" % ex)
+        return []
+
+
+def wc_match_stats(e):
+    """MATCH FOCUS stat lines of a live / finished match, as in the default theme:
+    possession, shots, on target (with accuracy), corners (share).
+    -> [(label, home text, away text, home bar 0..1, away bar 0..1), ...]"""
+    out = []
+    try:
+        hp, ap = float(e[17] or 0), float(e[18] or 0)
+        if hp > 0 or ap > 0:
+            out.append((_t("POSSESSION"), u"%d%%" % round(hp), u"%d%%" % round(ap), hp / 100.0, ap / 100.0))
+        hs, as_ = int(e[21] or 0), int(e[22] or 0)
+        ho, ao = int(e[23] or 0), int(e[24] or 0)
+        if hs or as_:
+            tot = float(hs + as_)
+            out.append((_t("SHOTS"), str(hs), str(as_), hs / tot, as_ / tot))
+            hacc = ho * 100.0 / hs if hs else 0.0
+            aacc = ao * 100.0 / as_ if as_ else 0.0
+            out.append((_t("ON TARGET"), u"%d  (%d%%)" % (ho, round(hacc)), u"%d  (%d%%)" % (ao, round(aacc)), hacc / 100.0, aacc / 100.0))
+        # corners: the default theme's third comparison bar (share of all corners)
+        hl, al = list(e[19] or []), list(e[20] or [])
+        n_before = (1 if hs else 0) + (1 if (hs or as_) else 0)
+        n_before_a = (1 if as_ else 0) + (1 if (hs or as_) else 0)
+        if len(hl) > n_before and len(al) > n_before_a:
+            hc, ac = float(hl[-1]), float(al[-1])
+            out.append((_t("CORNERS"), u"%d%%" % round(hc), u"%d%%" % round(ac), hc / 100.0, ac / 100.0))
+    except Exception as ex:
+        log_dbg("wc_match_stats: %s" % ex)
+    return out[:4]
+
+
+def _wc_scorer_tail(lines):
+    """'Salah 23', 64'  \u2022  Nunez 71'' from goal lines, surnames only (the card is narrow)."""
+    out = []
+    for ln in lines:
+        nm, _sp, mins = ln.partition(u"  ")
+        nm = nm.split(u". ", 1)[-1] if u". " in nm[:4] else nm
+        out.append((u"%s %s" % (nm, mins)).strip())
+    return u"  \u2022  ".join(out)
+
+
+def wc_goals_by_side(km, max_lines=5):
+    """Scorers of a row's key moments, per side: (['M. Salah  23\', 64\'', ...], [...]).
+    A player who scored more than once gets one line with all his minutes."""
+    sides = {"home": [], "away": []}
+    cur = None
+    for it in (km if isinstance(km, (list, tuple)) else []):
+        if not isinstance(it, (list, tuple)) or len(it) < 3:
+            continue
+        kind = it[0]
+        if kind == "cont":
+            if cur is not None:
+                cur[2] = (cur[2] + u" " + (u"%s" % (it[2],))).strip()
+            continue
+        cur = None
+        if kind == "goal":
+            side = it[3] if len(it) > 3 and it[3] in ("home", "away") else "home"
+            cur = [side, u"%s" % (it[1] or u""), (u"%s" % (it[2],)).strip()]
+            sides[side].append(cur)
+    out = []
+    for side in ("home", "away"):
+        order, mins = [], {}
+        for _s, clk, name in sides[side]:
+            if name not in mins:
+                order.append(name)
+                mins[name] = []
+            if clk:
+                mins[name].append(clk.rstrip("'") + "'")
+        lines = [(u"%s  %s" % (n, u", ".join(mins[n]))).strip() for n in order]
+        if len(lines) > max_lines:
+            lines = lines[:max_lines - 1] + [u"+%d" % (len(lines) - max_lines + 1)]
+        out.append(lines)
+    return out[0], out[1]
+
+
+def wc_entry_facts(km):
+    """venue, TV, news and goal lines of a row's key-moments rows."""
+    out = {"venue": u"", "tv": u"", "news": u"", "goals": []}
+    items = km if isinstance(km, (list, tuple)) else []
+    cur = None
+    for it in items:
+        if not isinstance(it, (list, tuple)) or len(it) < 3:
+            continue
+        kind, clock, text = it[0], it[1], u"%s" % (it[2],)
+        if kind == "cont" and cur:
+            if cur in ("venue", "tv", "news"):
+                out[cur] = (out[cur] + u" " + text).strip()
+            elif cur == "goal" and out["goals"]:
+                out["goals"][-1] = (out["goals"][-1] + u" " + text).strip()
+            continue
+        cur = kind
+        if kind in ("venue", "tv", "news"):
+            if not out[kind]:
+                out[kind] = text.strip()
+            else:
+                cur = None
+        elif kind == "goal":
+            out["goals"].append((u"%s' %s" % (clock, text)).strip() if clock else text.strip())
+    if out["tv"].startswith(u"Live on "):
+        out["tv"] = out["tv"][8:]
+    return out
+
+
+def wc_countdown(time_str):
+    """'in 1h 32m' for a kick-off time today, '' when unknown."""
+    try:
+        if getattr(global_sports_monitor, "ch_day_offset", 0) != 0:
+            return u""
+        hh, mm = [int(v) for v in (u"%s" % time_str).split(":")[:2]]
+        now = datetime.datetime.now()
+        ko = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        mins = int((ko - now).total_seconds() // 60)
+        if mins < 0:
+            return _t("Starting soon") if mins > -30 else u""
+        if mins < 60:
+            return u"%s %dm" % (_t("in"), max(1, mins))
+        return u"%s %dh %02dm" % (_t("in"), mins // 60, mins % 60)
+    except Exception:
+        return u""
+
+
+WC_KEY_COLS = (("red", (229, 57, 53)), ("green", (67, 160, 71)), ("yellow", (253, 216, 53)), ("blue", (30, 136, 229)))
+
+
+def wc_pix_xml(x, y, w, h, kind, fill, edge=None, bw=0, cut=0, z=0):
+    """Static ePixmap of a shape for a skin (design px; the picture is made at the scaled size)."""
+    try:
+        p = wc_shape_png(kind, max(1, sx(w)), max(1, sy(h)), fill, edge, bw, cut)
+        return ('<ePixmap position="%d,%d" size="%d,%d" pixmap="%s" alphatest="blend" scale="1" zPosition="%d" />'
+                % (x, y, w, h, p, z))
+    except Exception as e:
+        log_dbg("WC skin shape: %s" % e)
+        return ""
+
+
+def wc_frame_xml(w, h, rule_y=None, cut=40):
+    """Panel with cut corners, gold tab on the top edge, optional gold rule."""
+    out = wc_pix_xml(0, 0, w, h, wc_kind(), (12, 24, 46, 246), (36, 58, 96, 255), max(1, sy(2)), sy(cut), -1)
+    out += wc_pix_xml(56, 0, 300, 7, "slant", wc_acc(), cut=sy(7), z=1)
+    if rule_y is not None:
+        out += wc_pix_xml(40, rule_y, 520, 5, "slant", wc_acc(), cut=sy(5), z=1)
+        out += '<eLabel position="560,%d" size="%d,2" backgroundColor="#0024406A" zPosition="1" />' % (rule_y + 2, w - 600)
+    return out
+
+
+def wc_key_xml(name, x, y, w, h, col, font=24, tab_widget=None):
+    """A slanted key tab (navy, coloured edge) and its label."""
+    if tab_widget:
+        tab = '<widget name="%s" position="%d,%d" size="%d,%d" alphatest="blend" zPosition="1" />' % (tab_widget, x, y, w, h)
+    else:
+        tab = wc_pix_xml(x, y, w, h, "slant", (16, 34, 64, 235), col + (255,), max(2, sy(3)), sy(16), 1)
+    return tab + ('<widget name="%s" position="%d,%d" size="%d,%d" font="SimplySportFont;%d" foregroundColor="#FFFFFF" '
+                  'backgroundColor="#00071020" transparent="1" halign="center" valign="center" zPosition="2" />'
+                  % (name, x + 18, y, w - 36, h, font))
+
+
+def wc_menu_skin(title_name="title", hint_name="hint", title_text=""):
+    wc_apply_style()
+    """World Cup menu (1300 x 980): broadcast channels and the favourite menus. The key
+    tabs are the screens' key_<colour>_icon widgets (shown only while the key has text)."""
+    W, H = 1300, 980
+    parts = ['<screen position="center,center" size="%d,%d" title="SimplySports" backgroundColor="#00000000" flags="wfNoBorder">' % (W, H),
+             wc_frame_xml(W, H),
+             '<widget name="%s" position="40,20" size="1220,50" font="SimplySportFont;34" foregroundColor="#FFFFFF" '
+             'backgroundColor="#00071020" transparent="1" halign="left" valign="center" noWrap="1" zPosition="2" />' % title_name,
+             '<widget name="%s" position="40,72" size="1220,32" font="SimplySportFont;22" foregroundColor="#F0C860" '
+             'backgroundColor="#00071020" transparent="1" halign="left" valign="center" noWrap="1" zPosition="2" />' % hint_name,
+             wc_pix_xml(40, 112, 360, 4, "slant", wc_acc(), cut=sy(4), z=1),
+             '<eLabel position="400,113" size="860,2" backgroundColor="#0024406A" zPosition="1" />',
+             '<widget name="list" position="30,124" size="1240,720" scrollbarMode="showOnDemand" transparent="1" zPosition="2" />']
+    for i, (key, col) in enumerate(WC_KEY_COLS):
+        parts.append(wc_key_xml("key_" + key, 30 + i * 314, 858, 298, 58, col, 24, "key_%s_icon" % key))
+    parts.append('<widget name="key_help" position="30,928" size="1240,34" font="SimplySportFont;18" foregroundColor="#8C97A6" '
+                 'backgroundColor="#00071020" transparent="1" halign="center" valign="center" zPosition="2" />')
+    parts.append('</screen>')
+    return scale_skin_xml(wc_skin_colours("".join(parts)))
+
+
+def wc_menu_layout(screen):
+    """Draw the key tabs of a wc_menu_skin screen; empty keys stay hidden."""
+    for key, col in WC_KEY_COLS:
+        name = "key_%s_icon" % key
+        try:
+            if name in screen:
+                wc_set_shape(screen, name, "slant", (16, 34, 64, 235), col + (255,), max(2, sy(3)), sy(16))
+            lbl = screen["key_" + key]
+            if hasattr(lbl, "has_icon"):
+                lbl.has_icon = True
+            if hasattr(lbl, "sync"):
+                lbl.sync()
+            if not lbl.getText():
+                lbl.hide()
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------ match centre skin
+WC_GI_TEAM_WIDGETS = (
+    '<widget name="match_title" position="56,12" size="900,30" font="SimplySportFont;22" foregroundColor="#F0C860" transparent="1" halign="left" valign="center" zPosition="6" />'
+    '<widget name="h_logo" position="56,48" size="110,110" alphatest="blend" zPosition="5" scale="1" />'
+    '<widget name="h_name" position="184,56" size="370,96" font="SimplySportFont;36" foregroundColor="#ffffff" transparent="1" halign="left" valign="center" zPosition="5" />'
+    '<widget name="h_score" position="580,58" size="190,96" font="SimplySportFont;72" foregroundColor="#ffffff" transparent="1" halign="center" valign="center" zPosition="5" />'
+    '<widget name="score_sep" position="775,72" size="50,60" font="SimplySportFont;40" foregroundColor="#C9A020" transparent="1" halign="center" valign="center" text="-" zPosition="5" />'
+    '<widget name="a_score" position="830,58" size="190,96" font="SimplySportFont;72" foregroundColor="#ffffff" transparent="1" halign="center" valign="center" zPosition="5" />'
+    '<widget name="countdown_label" position="566,60" size="468,50" font="SimplySportFont;32" foregroundColor="#F0C860" transparent="1" halign="center" valign="center" zPosition="6" />'
+    '<widget name="start_time_label" position="566,112" size="468,36" font="SimplySportFont;24" foregroundColor="#C8D2E2" transparent="1" halign="center" valign="center" zPosition="6" />'
+    '<widget name="a_name" position="1046,56" size="370,96" font="SimplySportFont;36" foregroundColor="#ffffff" transparent="1" halign="right" valign="center" zPosition="5" />'
+    '<widget name="a_logo" position="1434,48" size="110,110" alphatest="blend" zPosition="5" scale="1" />'
+    '<widget name="stadium_name" position="0,172" size="1600,28" font="SimplySportFont;20" foregroundColor="#9AA7BD" transparent="1" halign="center" valign="center" zPosition="5" />'
+    '<widget name="info_list" position="0,224" size="1600,600" scrollbarMode="showNever" transparent="1" zPosition="5" />'
+    '<widget name="loading" position="0,440" size="1600,100" font="SimplySportFont;32" foregroundColor="#F0C860" transparent="1" halign="center" zPosition="10" />')
+
+
+def wc_gi_skin(team_widgets, other_widgets, team_layout):
+    """World Cup match centre: frame, scoreboard plate, gold rule, footer in the panel."""
+    wc_apply_style()
+    parts = ['<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="#00000000">',
+             wc_frame_xml(1600, 900, 210 if team_layout else None)]
+    if team_layout:
+        parts.append(wc_pix_xml(566, 46, 468, 118, wc_kind(), (7, 16, 31, 255), wc_acc(), max(1, sy(2)), sy(18), 1))
+        parts.append(team_widgets)
+    else:
+        parts.append(other_widgets)
+    parts.append(game_info_footer_xml(None, "#C9A020"))
+    parts.append('</screen>')
+    return scale_skin_xml(wc_skin_colours("".join(parts)))
+
+
+def wc_highlights_skin():
+    """World Cup highlights screen (1560 x 880)."""
+    W, H = 1560, 880
+    lbl = ('<widget name="{n}" position="{x},{y}" size="{w},{h}" font="SimplySportFont;{s}" foregroundColor="{c}" '
+           'backgroundColor="#00071020" transparent="1" halign="{a}" valign="{v}" zPosition="2" />')
+    parts = ['<screen position="center,center" size="%d,%d" title="Match Highlights" backgroundColor="#00000000" flags="wfNoBorder">' % (W, H),
+             wc_frame_xml(W, H, 104),
+             lbl.format(n="title", x=40, y=16, w=1480, h=46, s=32, c="#FFFFFF", a="left", v="center"),
+             lbl.format(n="status", x=40, y=64, w=1480, h=30, s=20, c="#F0C860", a="left", v="center"),
+             '<widget name="list" position="30,122" size="980,630" scrollbarMode="showOnDemand" transparent="1" zPosition="2" />',
+             wc_pix_xml(1046, 120, 488, 252, wc_kind(), (7, 16, 31, 255), wc_acc(), max(1, sy(2)), sy(14), 1),
+             '<widget name="thumb_preview" position="1055,126" size="470,240" alphatest="blend" zPosition="2" />',
+             lbl.format(n="lbl_video_title", x=1050, y=382, w=480, h=64, s=23, c="#FFFFFF", a="left", v="top"),
+             lbl.format(n="lbl_channel", x=1050, y=450, w=480, h=24, s=20, c="#F0C860", a="left", v="center"),
+             lbl.format(n="lbl_date", x=1050, y=476, w=480, h=22, s=19, c="#9AA7BD", a="left", v="center"),
+             lbl.format(n="lbl_duration", x=1050, y=500, w=480, h=22, s=19, c="#9AA7BD", a="left", v="center"),
+             '<eLabel position="1050,528" size="480,2" backgroundColor="#0024406A" zPosition="1" />',
+             lbl.format(n="lbl_description", x=1050, y=536, w=480, h=214, s=19, c="#9AA7BD", a="left", v="top")]
+    keys = WC_KEY_COLS + (("menu", wc_acc()[:3]),)
+    for i, (key, col) in enumerate(keys):
+        parts.append(wc_key_xml("key_" + key, 30 + i * 302, 776, 290, 54, col, 22))
+    parts.append('</screen>')
+    return scale_skin_xml(wc_skin_colours("".join(parts)))
+
+
+def wc_league_selector_skin():
+    """World Cup league selector (950 x 800)."""
+    W, H = 950, 800
+    parts = ['<screen position="center,center" size="%d,%d" title="Select Leagues" backgroundColor="#00000000" flags="wfNoBorder">' % (W, H),
+             wc_frame_xml(W, H, 82, cut=30),
+             '<widget name="header" position="40,20" size="870,50" font="SimplySportFont;32" foregroundColor="#FFFFFF" '
+             'backgroundColor="#00071020" transparent="1" halign="left" valign="center" zPosition="2" />',
+             '<widget name="list" position="30,96" size="890,600" scrollbarMode="showOnDemand" transparent="1" '
+             'backgroundColorSelected="#001A3460" foregroundColorSelected="#F0C860" zPosition="2" />',
+             wc_key_xml("key_red", 30, 720, 200, 54, (229, 57, 53), 22),
+             '<widget name="info" position="240,720" size="470,54" font="SimplySportFont;20" foregroundColor="#F0C860" '
+             'backgroundColor="#00071020" transparent="1" halign="center" valign="center" zPosition="2" />',
+             wc_key_xml("key_green", 720, 720, 200, 54, (67, 160, 71), 22),
+             '</screen>']
+    return scale_skin_xml(wc_skin_colours("".join(parts)))
+
+
 def UCLListEntry(entry):
     try:
         h_poss = 0.0
@@ -9256,7 +10118,8 @@ def SelectionListEntry(name, is_selected, logo_path=None, mode="multi", heart=No
     heart=False → empty heart ♡  (not yet a favourite — very dim)
     heart=True  → filled heart ♥  (marked as favourite — bright red)
     """
-    col_sel = 0x00FF85 if is_selected else 0x9E9E9E
+    col_sel = ((WC_GOLD2 if getattr(global_sports_monitor, 'theme_mode', '') == 'ucl' else 0x00FF85)
+               if is_selected else 0x9E9E9E)
     text_col = 0xFFFFFF if is_selected else 0x9E9E9E
     res = [(name, is_selected)]
 
@@ -9458,6 +10321,7 @@ class SportsMonitor:
         self.main_bg_color = "default"
         self.arena_view_preference = "heading_only"
         self.highlighter_mode = "glare"   # v7.5 Match Highlighter: glare / flash / off
+        self.wc_accent = "gold"; self.wc_shape = "cut"; self.wc_size = "large"; self.wc_backdrop = "photo"   # v7.6 Stadium style
 
         self.logo_path_cache = {}
         self.missing_logo_cache = set()
@@ -10009,6 +10873,10 @@ class SportsMonitor:
                     if self.highlighter_mode not in ("glare", "flash", "off"):
                         self.highlighter_mode = "glare"
 
+                    # v7.6 Stadium theme style
+                    for _k, _d in (("accent", "gold"), ("shape", "cut"), ("size", "large"), ("backdrop", "photo")):
+                        setattr(self, "wc_" + _k, str(data.get("wc_" + _k, _d)))
+
                     # Arena View Preference
                     self.arena_view_preference = data.get("arena_view_preference", "heading_only")
 
@@ -10065,6 +10933,7 @@ class SportsMonitor:
         self.filter_mode = 2; self.theme_mode = "default"; self.transparency = "59"
         self.main_bg_color = "default"
         self.highlighter_mode = "glare"
+        self.wc_accent = "gold"; self.wc_shape = "cut"; self.wc_size = "large"; self.wc_backdrop = "photo"
         self.discovery_mode = 0; self.reminders = []; self.menu_section = "all"
         self.show_in_menu = True; self.minibar_color_mode = "default"; self.minibar_1_style = "default"
         self.voter_name = "Anonymous"
@@ -10127,6 +10996,8 @@ class SportsMonitor:
             "theme_mode": self.theme_mode, "transparency": self.transparency,
             "main_bg_color": getattr(self, "main_bg_color", "default"),
             "highlighter_mode": getattr(self, "highlighter_mode", "glare"),
+            "wc_accent": getattr(self, "wc_accent", "gold"), "wc_shape": getattr(self, "wc_shape", "cut"),
+            "wc_size": getattr(self, "wc_size", "large"), "wc_backdrop": getattr(self, "wc_backdrop", "photo"),
             "discovery_mode": self.discovery_mode, "active": self.active,
             "custom_indices": self.custom_league_indices,
             "custom_league_slugs": [IDX_TO_SLUG[i] for i in self.custom_league_indices if i in IDX_TO_SLUG],
@@ -16228,7 +17099,7 @@ if global_sports_monitor is None:
 def StatsListEntry(label, home_val, away_val, theme_mode):
     """3-Column Layout: [ HOME ] [ LABEL/TIME ] [ AWAY ]"""
     if theme_mode == "ucl":
-        col_label, col_val, col_bg, col_sel = 0xc9a020, 0xffffff, 0x0d1b2e, 0x1a3a6b
+        col_label, col_val, col_bg, col_sel = WC_GOLD2, 0xffffff, 0x0E1E3A, 0x1A3460
     else:
         col_label, col_val, col_bg, col_sel = 0x00FF85, 0xFFFFFF, 0x1A0024, 0x2A0040
 
@@ -16244,7 +17115,7 @@ def StatsListEntry(label, home_val, away_val, theme_mode):
 def EventListEntry(label, home_val, away_val, theme_mode, h_color=None, a_color=None, payload=None):
     """3-Column Layout for Events (Goals/Cards/Subs) - Optimized for 1600px Width"""
     if theme_mode == "ucl":
-        col_label, col_val, col_bg, col_sel = 0xc9a020, 0xffffff, 0x0d1b2e, 0x1a3a6b
+        col_label, col_val, col_bg, col_sel = WC_GOLD2, 0xffffff, 0x0E1E3A, 0x1A3460
     else:
         col_label, col_val, col_bg, col_sel = 0x00FF85, 0xFFFFFF, 0x1A0024, 0x2A0040
 
@@ -16340,9 +17211,9 @@ def RosterListEntry(home_player, away_player, theme_mode):
     is_starter = u"\u2605" in str(home_player) or u"\u2605" in str(away_player)
 
     if theme_mode == "ucl":
-        col_text = 0xc9a020 if is_header else (0xffd700 if is_starter else 0xffffff)
-        col_bg = 0x0d1b2e if is_header else None
-        col_sep = 0x1a3a6b
+        col_text = WC_GOLD2 if is_header else (0xffd700 if is_starter else 0xffffff)
+        col_bg = 0x0E1E3A if is_header else None
+        col_sep = 0x1A3460
     else:
         col_text = 0x00FF85 if is_header else (0xffd700 if is_starter else 0xffffff)
         col_bg = 0x1A0024 if is_header else None
@@ -16362,9 +17233,9 @@ def RosterListEntry(home_player, away_player, theme_mode):
 def TextListEntry(text, theme_mode, align="center", is_header=False):
     """1-Column Layout for News/Facts/Preview Text"""
     if theme_mode == "ucl":
-        col_text = 0xc9a020 if is_header else 0xffffff
-        col_bg = 0x0d1b2e if is_header else None
-        col_sel = 0x1a3a6b
+        col_text = WC_GOLD2 if is_header else 0xffffff
+        col_bg = 0x0E1E3A if is_header else None
+        col_sel = 0x1A3460
     else:
         col_text = 0x00FF85 if is_header else 0xFFFFFF
         col_bg = 0x1A0024 if is_header else None
@@ -16381,6 +17252,8 @@ def TextListEntry(text, theme_mode, align="center", is_header=False):
 
     if is_header:
         res.append((eListboxPythonMultiContent.TYPE_TEXT, sx(40), 0, sx(1520), row_h, 0, RT_HALIGN_CENTER, "", col_bg, col_bg, bg_actual, col_sel))
+        if theme_mode == "ucl":     # v7.6: gold accent on section headers
+            res.append((eListboxPythonMultiContent.TYPE_TEXT, sx(40), sy(8), sx(6), row_h - sy(16), 0, RT_HALIGN_CENTER, "", 0xC9A020, 0xC9A020, 0xC9A020, 0xC9A020))
 
     res.append((eListboxPythonMultiContent.TYPE_TEXT, sx(40), 0, sx(1520), row_h, 0, flags, str(text), col_text, col_text, bg_actual, col_sel))
     return res
@@ -16397,7 +17270,7 @@ def VoteListEntry(team_type, team_name, votes, total_votes, theme_mode, has_vote
         display_text = "{}  -  Press OK to Vote!".format(team_name)
 
     if theme_mode == "ucl":
-        col_text, col_bg, col_sel = 0xffffff, 0x060e1c, 0x1a3a6b
+        col_text, col_bg, col_sel = 0xffffff, 0x060e1c, 0x1A3460
     else:
         col_text, col_bg, col_sel = 0x00FF85, 0x100015, 0x2A0040
 
@@ -17969,8 +18842,9 @@ def game_info_footer_xml(bar, accent):
     lbl = ('<widget name="{n}" position="{x},866" size="{w},28" font="Regular;22" foregroundColor="#FFFFFF" '
            'transparent="1" halign="left" valign="center" zPosition="11" />')
     parts = [
-        '<eLabel position="0,860" size="1600,40" backgroundColor="{}" zPosition="9" />'.format(bar),
-        '<eLabel position="0,860" size="1600,2" backgroundColor="{}" zPosition="10" />'.format(accent),
+        ('<eLabel position="0,860" size="1600,40" backgroundColor="{}" zPosition="9" />'.format(bar) if bar else ""),
+        ('<eLabel position="0,860" size="1600,2" backgroundColor="{}" zPosition="10" />'.format(accent) if bar else
+         '<eLabel position="40,858" size="1480,2" backgroundColor="{}" zPosition="10" />'.format(accent)),
         chip.format(n="gi_ok_chip", x=24, w=60), lbl.format(n="gi_ok", x=94, w=250),
         key.format(x=362, c="#F2B530"), lbl.format(n="gi_yellow", x=408, w=220),
         key.format(x=646, c="#1E7BE0"), lbl.format(n="gi_blue", x=692, w=280),
@@ -17978,6 +18852,106 @@ def game_info_footer_xml(bar, accent):
         chip.format(n="gi_exit_chip", x=1346, w=76), lbl.format(n="gi_exit", x=1432, w=150),
     ]
     return "".join(parts)
+
+
+for _k, _v in {
+    "SCORE BY QUARTER": {"ar": u"\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u062d\u0633\u0628 \u0627\u0644\u0631\u0628\u0639"},
+    "SCORE BY PERIOD": {"ar": u"\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u062d\u0633\u0628 \u0627\u0644\u0641\u062a\u0631\u0629"},
+    "TOTAL": {"ar": u"\u0627\u0644\u0645\u062c\u0645\u0648\u0639"},
+    "Quarter": {"ar": u"\u0631\u0628\u0639"},
+    "Half": {"ar": u"\u0634\u0648\u0637"},
+    "LAST SCORING PLAYS": {"ar": u"\u0622\u062e\u0631 \u0627\u0644\u0646\u0642\u0627\u0637"},
+    "TEAM STATS": {"ar": u"\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0627\u0644\u0641\u0631\u064a\u0642\u064a\u0646"},
+    "GAME LEADERS": {"ar": u"\u0623\u0628\u0631\u0632 \u0627\u0644\u0644\u0627\u0639\u0628\u064a\u0646"},
+    "SEASON LEADERS": {"ar": u"\u0623\u0628\u0631\u0632 \u0644\u0627\u0639\u0628\u064a \u0627\u0644\u0645\u0648\u0633\u0645"},
+    "TOP PERFORMERS": {"ar": u"\u0627\u0644\u0623\u0641\u0636\u0644 \u0641\u064a \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629"},
+    "SEASON SERIES": {"ar": u"\u0645\u0648\u0627\u062c\u0647\u0627\u062a \u0627\u0644\u0645\u0648\u0633\u0645"},
+    "TEAM RECORDS": {"ar": u"\u0633\u062c\u0644 \u0627\u0644\u0641\u0631\u064a\u0642\u064a\u0646"},
+    "Overall": {"ar": u"\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a"},
+    "Home / Road": {"ar": u"\u0639\u0644\u0649 \u0623\u0631\u0636\u0647 / \u062e\u0627\u0631\u062c \u0623\u0631\u0636\u0647"},
+    "Win Probability": {"ar": u"\u0641\u0631\u0635\u0629 \u0627\u0644\u0641\u0648\u0632"},
+    "Field Goals": {"ar": u"\u0627\u0644\u062a\u0635\u0648\u064a\u0628\u0627\u062a"},
+    "3-Pointers": {"ar": u"\u0627\u0644\u062b\u0644\u0627\u062b\u064a\u0627\u062a"},
+    "Free Throws": {"ar": u"\u0627\u0644\u0631\u0645\u064a\u0627\u062a \u0627\u0644\u062d\u0631\u0629"},
+    "Rebounds": {"ar": u"\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0627\u062a"},
+    "Offensive Rebounds": {"ar": u"\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0627\u062a \u0627\u0644\u0647\u062c\u0648\u0645\u064a\u0629"},
+    "Assists": {"ar": u"\u0627\u0644\u062a\u0645\u0631\u064a\u0631\u0627\u062a \u0627\u0644\u062d\u0627\u0633\u0645\u0629"},
+    "Steals": {"ar": u"\u0627\u0644\u0633\u0631\u0642\u0627\u062a"},
+    "Blocks": {"ar": u"\u0627\u0644\u0635\u062f\u0627\u062a"},
+    "Turnovers": {"ar": u"\u0627\u0644\u0643\u0631\u0627\u062a \u0627\u0644\u0645\u0641\u0642\u0648\u062f\u0629"},
+    "Points in Paint": {"ar": u"\u0646\u0642\u0627\u0637 \u062f\u0627\u062e\u0644 \u0627\u0644\u0645\u0646\u0637\u0642\u0629"},
+    "Fast Break Points": {"ar": u"\u0646\u0642\u0627\u0637 \u0627\u0644\u0647\u062c\u0645\u0627\u062a \u0627\u0644\u0645\u0631\u062a\u062f\u0629"},
+    "Fouls": {"ar": u"\u0627\u0644\u0623\u062e\u0637\u0627\u0621"},
+    "Largest Lead": {"ar": u"\u0623\u0643\u0628\u0631 \u062a\u0642\u062f\u0645"},
+    "Time in Lead %": {"ar": u"\u0646\u0633\u0628\u0629 \u0648\u0642\u062a \u0627\u0644\u062a\u0642\u062f\u0645"},
+    "Points": {"ar": u"\u0627\u0644\u0646\u0642\u0627\u0637"},
+}.items():
+    TRANSLATIONS.setdefault(_k, _v)
+
+
+def ss_standings_rows(st, team_ids):
+    """'Team: 11-16 | GB 5 | Streak L1' lines for the given teams from an ESPN summary's
+    standings (flat 'entries' or grouped 'groups' -> 'standings' -> 'entries')."""
+    out = []
+    if not isinstance(st, dict):
+        return out
+    ids = set(str(t) for t in team_ids if t)
+    groups = []
+    if isinstance(st.get('entries'), list):
+        groups.append((u"", st.get('entries')))
+    for g in st.get('groups', []) or []:
+        if isinstance(g, dict):
+            ents = (g.get('standings') or {}).get('entries') or g.get('entries') or []
+            groups.append((g.get('header') or g.get('name') or u"", ents))
+    for title, ents in groups:
+        for en in ents or []:
+            if not isinstance(en, dict):
+                continue
+            team = en.get('team')
+            tid = str(en.get('id') or (team.get('id') if isinstance(team, dict) else '') or '')
+            if tid not in ids:
+                continue
+            name = team.get('displayName', '') if isinstance(team, dict) else (team or u"")
+            stats = dict((s.get('name') or s.get('abbreviation') or '', s.get('displayValue', ''))
+                         for s in en.get('stats', []) or [] if isinstance(s, dict))
+            parts = []
+            if stats.get('rank'):
+                parts.append(u"#%s" % stats['rank'])
+            if stats.get('wins') or stats.get('losses'):
+                parts.append(u"%s-%s" % (stats.get('wins', '0'), stats.get('losses', '0')))
+            if stats.get('points'):
+                parts.append(u"%s pts" % stats['points'])
+            if stats.get('gamesBehind') not in (None, '', '-'):
+                parts.append(u"GB %s" % stats['gamesBehind'])
+            if stats.get('streak'):
+                parts.append(u"Streak %s" % stats['streak'])
+            line = u"%s: %s" % (_team_name(name), u"  |  ".join(parts) if parts else u"-")
+            out.append(u"%s  (%s)" % (line, title) if title else line)
+    return out
+
+
+def _bb_period_name(i, regulation, unit):
+    """1st Quarter ... 4th Quarter, OT, 2OT (or 1st Half / 2nd Half)."""
+    if i < regulation:
+        n = i + 1
+        suf = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        return u"%d%s %s" % (n, suf, _t(unit or "Quarter"))
+    k = i - regulation + 1
+    return u"OT" if k == 1 else u"%dOT" % k
+
+
+def _bb_side_map(data, home_team, away_team):
+    """team id -> 'h' / 'a', and the two abbreviations."""
+    h_id = str(home_team.get('id') or home_team.get('team', {}).get('id') or '')
+    a_id = str(away_team.get('id') or away_team.get('team', {}).get('id') or '')
+    sides = {}
+    if h_id:
+        sides[h_id] = 'h'
+    if a_id:
+        sides[a_id] = 'a'
+    ab = {'h': home_team.get('team', {}).get('abbreviation') or _t("HOME"),
+          'a': away_team.get('team', {}).get('abbreviation') or _t("AWAY")}
+    return sides, ab
 
 
 class GameInfoScreen(Screen):
@@ -18223,9 +19197,13 @@ class GameInfoScreen(Screen):
             """
 
         if self.theme == "ucl":
-            bg_color = "#00000000"; top_bar = "#091442"; accent = "#c9a020"
+            # v7.6 World Cup redesign: panel, scoreboard plate, gold rule (team sports)
+            self._wc_team_layout = not is_individual_sport and self.sport_type != SPORT_TYPE_TENNIS
+            bg_color = "#00000000"; top_bar = "#091442"; accent = "#F0C860"
             skin_widgets = common_widgets.replace("{accent}", accent)
             footer = game_info_footer_xml(top_bar, accent)
+            self.skin = wc_gi_skin(WC_GI_TEAM_WIDGETS, skin_widgets, self._wc_team_layout)
+        elif False:
             self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{skin_widgets}{footer}</screen>""")
         else:
             bg_color = "#38003C"; top_bar = "#28002C"; accent = "#00FF85"
@@ -18250,6 +19228,8 @@ class GameInfoScreen(Screen):
         self["info_list"].l.setFont(1, gFont("Regular", sf(20)))
         self["info_list"].l.setItemHeight(sy(50))
         self.items_per_page = 14 # Fill screen (700px / 50px = 14)
+        if getattr(self, '_wc_team_layout', False):
+            self.items_per_page = 12   # v7.6 World Cup: 600 px list
 
         self["actions"] = ActionMap(["SetupActions", "ColorActions", "DirectionActions", "WizardActions", "InfobarSeekActions", "InfobarBouquetActions"], {
             "cancel": self.close, "green": self.close, "ok": self.handle_ok, "back": self.close,
@@ -20101,6 +21081,212 @@ class GameInfoScreen(Screen):
             self["loading"].hide()
             print("[SimplySport] Data Error: ", e)
 
+    # ------------------------------------------------------------ v7.6 basketball
+    def _ss_is_bball(self):
+        if getattr(self, 'sport', '') == 'basketball':
+            return True
+        u = (getattr(self, 'league_url', '') or '').lower()
+        return '/basketball/' in u
+
+    def _bb_hdr(self, title, ab=None):
+        if self.full_rows:          # no empty first row (it would hold the selection)
+            self.full_rows.append(StatsListEntry("", "", "", self.theme))
+        if ab:
+            self.full_rows.append(StatsListEntry(title, ab['h'], ab['a'], self.theme))
+        else:
+            self.full_rows.append(TextListEntry(title, self.theme, is_header=True))
+
+    def _bb_leaders(self, data, sides, ab, title):
+        """Points / rebounds / assists leaders of both teams side by side."""
+        per = {}
+        order = []
+        for tl in data.get('leaders', []) or []:
+            if not isinstance(tl, dict):
+                continue
+            side = sides.get(str(tl.get('team', {}).get('id', '')))
+            if not side:
+                continue
+            for cat in tl.get('leaders', []) or []:
+                tops = cat.get('leaders') or []
+                if not tops:
+                    continue
+                key = cat.get('name') or cat.get('displayName', '')
+                if key not in order:
+                    order.append(key)
+                top = tops[0]
+                ath = top.get('athlete', {}) or {}
+                nm = ath.get('shortName') or ath.get('displayName') or ''
+                val = top.get('displayValue', '')
+                per.setdefault(key, {'label': cat.get('displayName') or key})[side] = u"%s  %s" % (nm, val)
+        if not order:
+            return
+        self._bb_hdr(title, ab)
+        for key in order[:4]:
+            r = per[key]
+            self.full_rows.append(StatsListEntry(_t(r['label']), r.get('h', '-'), r.get('a', '-'), self.theme))
+
+    def _bb_series(self, data):
+        ser = data.get('seasonseries') or []
+        if not ser or not isinstance(ser[0], dict):
+            return
+        s0 = ser[0]
+        self._bb_hdr(_t("SEASON SERIES"))
+        if s0.get('summary'):
+            self.full_rows.append(TextListEntry(s0['summary'], self.theme))
+        for ev in (s0.get('events') or [])[:6]:
+            try:
+                cs = ev.get('competitors', [])
+                hc = next(c for c in cs if c.get('homeAway') == 'home')
+                ac = next(c for c in cs if c.get('homeAway') == 'away')
+                day = (ev.get('date') or '')[:10]
+                if ev.get('status') == 'post' or ev.get('statusType', {}).get('completed'):
+                    txt = u"%s:  %s %s  @  %s %s" % (day, ac['team'].get('abbreviation', ''), ac.get('score', ''),
+                                                     hc['team'].get('abbreviation', ''), hc.get('score', ''))
+                else:
+                    txt = u"%s:  %s  @  %s  (%s)" % (day, ac['team'].get('abbreviation', ''), hc['team'].get('abbreviation', ''),
+                                                    ev.get('statusType', {}).get('shortDetail', ''))
+                self.full_rows.append(TextListEntry(txt, self.theme))
+            except Exception:
+                continue
+
+    def _bball_pre(self, data, home_team, away_team):
+        """Before tip-off: team records, season series, season leaders."""
+        sides, ab = _bb_side_map(data, home_team, away_team)
+        rec = {}
+        for side, t in (('h', home_team), ('a', away_team)):
+            for r in t.get('record', []) or t.get('records', []) or []:
+                if isinstance(r, dict):
+                    rec.setdefault(r.get('type', ''), {})[side] = r.get('summary') or r.get('displayValue', '')
+        if rec:
+            self._bb_hdr(_t("TEAM RECORDS"), ab)
+            if "total" in rec:
+                self.full_rows.append(StatsListEntry(_t("Overall"), rec["total"].get('h', '-'), rec["total"].get('a', '-'), self.theme))
+            # tonight: the home side at home, the visitors on the road
+            hh, ar = rec.get("home", {}).get('h'), rec.get("road", {}).get('a')
+            if hh or ar:
+                self.full_rows.append(StatsListEntry(_t("Home / Road"), hh or '-', ar or '-', self.theme))
+        self._bb_series(data)
+        self._bb_leaders(data, sides, ab, _t("SEASON LEADERS"))
+
+    def _bball_game(self, data, home_team, away_team, game_status):
+        """Live / final: quarters, win probability, scoring plays, team stats, leaders, box score, series."""
+        sides, ab = _bb_side_map(data, home_team, away_team)
+        live = game_status == 'in'
+        fmt = data.get('format', {}) or {}
+        reg = int((fmt.get('regulation') or {}).get('periods') or 4)
+        unit = (fmt.get('regulation') or {}).get('displayName') or ("Half" if reg == 2 else "Quarter")
+
+        # score by quarter
+        ls = {'h': home_team.get('linescores') or [], 'a': away_team.get('linescores') or []}
+        n = max(len(ls['h']), len(ls['a']))
+        if n:
+            self._bb_hdr(_t("SCORE BY QUARTER") if unit == "Quarter" else _t("SCORE BY PERIOD"), ab)
+            for i in range(n):
+                hv = ls['h'][i].get('displayValue', ls['h'][i].get('value', '-')) if i < len(ls['h']) else '-'
+                av = ls['a'][i].get('displayValue', ls['a'][i].get('value', '-')) if i < len(ls['a']) else '-'
+                self.full_rows.append(StatsListEntry(_bb_period_name(i, reg, unit), hv, av, self.theme))
+            self.full_rows.append(StatsListEntry(_t("TOTAL"), home_team.get('score', '-'), away_team.get('score', '-'), self.theme))
+
+        # live win probability (ESPN gives the home side's chance after every play)
+        wp = data.get('winprobability')
+        if live and isinstance(wp, list) and wp and isinstance(wp[-1], dict):
+            try:
+                hp = float(wp[-1].get('homeWinPercentage', 0)) * 100.0
+                self.full_rows.append(StatListEntry(_t("Win Probability"), u"%d%%" % round(hp), u"%d%%" % round(100 - hp), self.theme))
+            except Exception:
+                pass
+
+        # last scoring plays (live)
+        plays = data.get('plays') or []
+        if live and plays:
+            sc = [p for p in plays if isinstance(p, dict) and p.get('scoringPlay')][-6:]
+            if sc:
+                self._bb_hdr(_t("LAST SCORING PLAYS"))
+                for p in reversed(sc):
+                    per = (p.get('period') or {}).get('number', '')
+                    clk = (p.get('clock') or {}).get('displayValue', '')
+                    txt = u"Q%s %s   %s   (%s-%s)" % (per, clk, p.get('text', ''), p.get('homeScore', ''), p.get('awayScore', ''))
+                    for line in wrap_text(txt, max_chars=120):
+                        self.full_rows.append(TextListEntry(line, self.theme, align="left"))
+
+        # team stats: the ones that tell the game, with bars
+        tstats = {}
+        for bt in (data.get('boxscore', {}) or {}).get('teams', []) or []:
+            side = sides.get(str(bt.get('team', {}).get('id', ''))) or {'home': 'h', 'away': 'a'}.get(bt.get('homeAway'))
+            if side:
+                tstats[side] = dict((s.get('name', ''), s.get('displayValue', '')) for s in bt.get('statistics', []) or [] if isinstance(s, dict))
+        if tstats:
+            h, a = tstats.get('h', {}), tstats.get('a', {})
+
+            def shot(made_att, pct):
+                def one(d):
+                    m, p = d.get(made_att, ''), d.get(pct, '')
+                    if not m:
+                        return '-'
+                    return u"%s%% (%s)" % (p, m) if p else m
+                return one(h), one(a)
+            rows = []
+            for lbl, ma, pc in (("Field Goals", "fieldGoalsMade-fieldGoalsAttempted", "fieldGoalPct"),
+                                ("3-Pointers", "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "threePointFieldGoalPct"),
+                                ("Free Throws", "freeThrowsMade-freeThrowsAttempted", "freeThrowPct")):
+                hv, av = shot(ma, pc)
+                if hv != '-' or av != '-':
+                    rows.append((lbl, hv, av))
+            for key, lbl in (("totalRebounds", "Rebounds"), ("offensiveRebounds", "Offensive Rebounds"),
+                             ("assists", "Assists"), ("steals", "Steals"), ("blocks", "Blocks"),
+                             ("totalTurnovers", "Turnovers"), ("pointsInPaint", "Points in Paint"),
+                             ("fastBreakPoints", "Fast Break Points"), ("fouls", "Fouls"),
+                             ("largestLead", "Largest Lead"), ("leadPercentage", "Time in Lead %")):
+                if key == "totalTurnovers" and key not in h and key not in a:
+                    key = "turnovers"
+                if key in h or key in a:
+                    hv, av = h.get(key, '-'), a.get(key, '-')
+                    if key == "leadPercentage":
+                        hv, av = (u"%s%%" % hv if hv != '-' else hv), (u"%s%%" % av if av != '-' else av)
+                    rows.append((lbl, hv, av))
+            if len(rows) < 4:      # another ESPN layout: show what is there
+                rows = [(k, h.get(k, '-'), a.get(k, '-')) for k in list(h.keys())[:16]]
+            self._bb_hdr(_t("TEAM STATS"), ab)
+            for lbl, hv, av in rows:
+                self.full_rows.append(StatListEntry(_t(lbl), hv, av, self.theme))
+
+        self._bb_leaders(data, sides, ab, _t("GAME LEADERS"))
+
+        # box score: top performers of each team
+        perf = {'h': [], 'a': []}
+        for tp in (data.get('boxscore', {}) or {}).get('players', []) or []:
+            side = sides.get(str(tp.get('team', {}).get('id', '')))
+            if not side:
+                continue
+            for grp in tp.get('statistics', []) or []:
+                keys = grp.get('keys') or [k.lower() for k in grp.get('names', [])]
+                ix = dict((k, i) for i, k in enumerate(keys))
+                for at in grp.get('athletes', []) or []:
+                    st = at.get('stats') or []
+                    if not st or at.get('didNotPlay'):
+                        continue
+
+                    def g(k):
+                        i = ix.get(k)
+                        return st[i] if i is not None and i < len(st) else ''
+                    try:
+                        pts = int(g('points') or 0)
+                    except ValueError:
+                        pts = 0
+                    ath = at.get('athlete', {}) or {}
+                    nm = ath.get('shortName') or ath.get('displayName') or ''
+                    line = u"%s  %s PTS  %s REB  %s AST" % (nm, g('points') or '0', g('rebounds') or '0', g('assists') or '0')
+                    perf[side].append((pts, line))
+        if perf['h'] or perf['a']:
+            self._bb_hdr(_t("TOP PERFORMERS"))
+            self.full_rows.append(RosterListEntry(u"\u2022 %s \u2022" % ab['h'], u"\u2022 %s \u2022" % ab['a'], self.theme))
+            hs = [l for _p, l in sorted(perf['h'], key=lambda t: -t[0])[:6]]
+            as_ = [l for _p, l in sorted(perf['a'], key=lambda t: -t[0])[:6]]
+            for i in range(max(len(hs), len(as_))):
+                self.full_rows.append(RosterListEntry(hs[i] if i < len(hs) else u"", as_[i] if i < len(as_) else u"", self.theme))
+
+        self._bb_series(data)
+
     def do_lazy_load(self):
         if not hasattr(self, 'lazy_gen'): return
         if getattr(self, '_live_closed', False):
@@ -20141,6 +21327,7 @@ class GameInfoScreen(Screen):
         boxscore_teams = self.lazy_boxscore_teams
         game_status = self.lazy_game_status
         league_name = getattr(self, 'league_name', '')
+        _bb = self._ss_is_bball()      # v7.6: basketball has its own sections
         h_id = str(home_team.get('id', ''))
         a_id = str(away_team.get('id', ''))
 
@@ -20221,6 +21408,12 @@ class GameInfoScreen(Screen):
                     self._add_model_estimate(h_id, a_id)
                 except Exception as e:
                     log_dbg("[Model] GameInfo estimate error: {}".format(e))
+
+            if _bb:
+                try:
+                    self._bball_pre(data, home_team, away_team)
+                except Exception as e:
+                    log_dbg("[Basketball] preview sections: %s" % e)
 
             # 2. Betting Odds
             self.current_page = 0; self.update_display(); yield
@@ -20312,6 +21505,12 @@ class GameInfoScreen(Screen):
                         self.full_rows.append(TextListEntry(txt, self.theme))
                         self.full_rows.append(TextListEntry("", self.theme))
             except: pass
+
+            if _bb:
+                try:
+                    self._bball_game(data, home_team, away_team, game_status)
+                except Exception as e:
+                    log_dbg("[Basketball] game sections: %s" % e)
 
             # 1. Timeline
             details = []
@@ -20411,7 +21610,7 @@ class GameInfoScreen(Screen):
                 if not a_stats_list and isinstance(away_team, dict):
                     a_stats_list = away_team.get('statistics', []) or away_team.get('stats', [])
 
-                if h_stats_list or a_stats_list:
+                if (h_stats_list or a_stats_list) and not _bb:
                     self.full_rows.append(StatsListEntry("", "", "", self.theme))
                     self.full_rows.append(StatsListEntry("STATS", "HOME", "AWAY", self.theme))
                     STAT_NAME_MAP = {
@@ -20613,7 +21812,7 @@ class GameInfoScreen(Screen):
             comps_list = data.get('competitions', [{}])[0].get('competitors', [])
 
             h_roster = []; a_roster = []
-            if players_data and isinstance(players_data, list):
+            if players_data and isinstance(players_data, list) and not _bb:
                 for team_p in players_data:
                     if not isinstance(team_p, dict): continue
                     t_id = str(team_p.get('team', {}).get('id', ''))
@@ -20727,7 +21926,7 @@ class GameInfoScreen(Screen):
         # 4. Game Leaders (Widened Lookup)
         try:
             leaders_data = data.get('leaders', []) or data.get('header', {}).get('competitions', [{}])[0].get('leaders', []) or data.get('competitions', [{}])[0].get('leaders', [])
-            if leaders_data and isinstance(leaders_data, list):
+            if leaders_data and isinstance(leaders_data, list) and not _bb:
                 leader_lines = []
                 for team_l in leaders_data:
                     if not isinstance(team_l, dict): continue
@@ -20766,20 +21965,14 @@ class GameInfoScreen(Screen):
         except: pass
 
         try:
-            standings = data.get('standings', {}).get('entries', [])
-            if standings:
+            st_rows = ss_standings_rows(data.get('standings'), (h_id, a_id))
+            if st_rows:
                 self.full_rows.append(TextListEntry("LEAGUE TABLE", self.theme, is_header=True))
-                for entry in standings:
-                    tid = entry.get('team', {}).get('id')
-                    if tid == h_id or tid == a_id:
-                        t_name = entry.get('team', {}).get('displayName', '')
-                        stats = entry.get('stats', [])
-                        rec = next((s['displayValue'] for s in stats if s.get('name') == 'rank'), '-')
-                        form = next((s['displayValue'] for s in stats if s.get('abbreviation') == 'L10'), '-')
-                        txt = "{}: Rank #{} | Form: {}".format(t_name, rec, form)
-                        self.full_rows.append(TextListEntry(txt, self.theme, align="left"))
+                for txt in st_rows:
+                    self.full_rows.append(TextListEntry(txt, self.theme, align="left"))
                 self.full_rows.append(TextListEntry("", self.theme))
-        except: pass
+        except Exception as e:
+            log_dbg("[Standings] %s" % e)
 
         self.current_page = 0
         self.update_display()
@@ -22584,22 +23777,7 @@ class LeagueSelector(Screen):
         Screen.__init__(self, session)
         self.mode = mode
         if global_sports_monitor.theme_mode == "ucl":
-             self.skin = scale_skin_xml("""
-            <screen position="center,center" size="950,800" title="Select Leagues" backgroundColor="#00000000" flags="wfNoBorder">
-                <eLabel position="0,0" size="950,800" backgroundColor="#0d1b2e" zPosition="-1" />
-                <eLabel position="0,0" size="950,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,796" size="950,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,0" size="4,800" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="946,0" size="4,800" backgroundColor="#c9a020" zPosition="1" />
-                <widget name="header" position="30,20" size="890,50" font="SimplySportFont;38" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" />
-                <eLabel position="30,75" size="890,2" backgroundColor="#1a3a6b" />
-                <widget name="list" position="30,90" size="890,620" scrollbarMode="showOnDemand" transparent="1" />
-                <eLabel position="30,720" size="890,2" backgroundColor="#1a3a6b" />
-                <widget name="key_red" position="30,740" size="200,50" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#F44336" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_green" position="720,740" size="200,50" font="SimplySportFont;28" foregroundColor="#000000" backgroundColor="#00FF85" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="info" position="240,740" size="470,50" font="SimplySportFont;22" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" valign="center" />
-            </screen>
-            """)
+             self.skin = wc_league_selector_skin()   # v7.6 World Cup redesign
         else:
             self.skin = scale_skin_xml("""
             <screen position="center,center" size="950,800" title="Select Leagues" backgroundColor="#38003C" flags="wfNoBorder">
@@ -34395,7 +35573,7 @@ def parse_livescore_cz_h2h(html_data):
 
 def LineupListEntry(home_num, home_name, away_num, away_name, theme_mode, payload=None):
     if theme_mode == "ucl":
-        col_num, col_text, col_bg, col_sel = 0xc9a020, 0xffffff, 0x0d1b2e, 0x1a3a6b
+        col_num, col_text, col_bg, col_sel = WC_GOLD2, 0xffffff, 0x0E1E3A, 0x1A3460
     else:
         col_num, col_text, col_bg, col_sel = 0x00FF85, 0xFFFFFF, 0x1A0024, 0x2A0040
 
@@ -34424,9 +35602,9 @@ def StatListEntry(stat_name, home_val, away_val, theme_mode):
     """
     import re as _re
     if theme_mode == "ucl":
-        col_lbl  = 0xc9a020; col_val = 0xffffff
+        col_lbl  = WC_GOLD2; col_val = 0xffffff
         col_bar_h= 0x4a7fd4; col_bar_a= 0x8b1a1a
-        col_bg   = 0x0d1b2e; col_sel = 0x1a3a6b
+        col_bg   = 0x0E1E3A; col_sel = 0x1A3460
     else:
         col_lbl  = 0x00FF85; col_val = 0xffffff
         col_bar_h= 0x00AA55; col_bar_a= 0xff4c4c
@@ -34488,10 +35666,10 @@ def H2HListEntry(date_str, home, score, away, theme_mode,
     highlight_home / highlight_away accent the current match's team names.
     """
     if theme_mode == "ucl":
-        col_date  = 0xaaaaaa; col_score = 0xc9a020
-        col_team  = 0xffffff; col_hl    = 0xc9a020
-        col_hdr   = 0xc9a020; col_bg    = 0x0d1b2e
-        col_hdr_bg= 0x071020; col_sel   = 0x1a3a6b
+        col_date  = 0xaaaaaa; col_score = WC_GOLD2
+        col_team  = 0xffffff; col_hl    = WC_GOLD2
+        col_hdr   = WC_GOLD2; col_bg    = 0x0E1E3A
+        col_hdr_bg= 0x071020; col_sel   = 0x1A3460
     else:
         col_date  = 0xaaaaaa; col_score = 0x00FF85
         col_team  = 0xffffff; col_hl    = 0x00FF85
@@ -35638,7 +36816,13 @@ class OnePageStep(object):
             target = pre
         else:
             lo = min(self._first, max(0, n - 1))
-            target = pre - self._page if up else pre + self._page
+            page = self._page
+            if callable(page):          # v7.6: rows on screen now (Stadium Large shows 5)
+                try:
+                    page = max(1, int(page()))
+                except Exception:
+                    page = 6
+            target = pre - page if up else pre + page
             target = max(lo, min(max(0, n - 1), target))
         if lst.getSelectedIndex() != target:
             lst.moveToIndex(target)
@@ -35650,6 +36834,127 @@ class OnePageStep(object):
                 self._on_done(pre, target)
             except Exception:
                 pass
+
+
+# ------------------------------------------------------------------ v7.6 Stadium TODAY dashboard
+for _k, _v in {
+    "TODAY BY COMPETITION": {"ar": u"\u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0627\u0644\u064a\u0648\u0645 \u062d\u0633\u0628 \u0627\u0644\u0628\u0637\u0648\u0644\u0629"},
+    "HEADS-UP": {"ar": u"\u062a\u0646\u0628\u064a\u0647\u0627\u062a"},
+    "SPORTS NEWS": {"ar": u"\u0623\u062e\u0628\u0627\u0631 \u0631\u064a\u0627\u0636\u064a\u0629"},
+    "NEXT": {"ar": u"\u0642\u0627\u062f\u0645\u0629"},
+    "FT": {"ar": u"\u0627\u0646\u062a\u0647\u062a"},
+    "Postponed": {"ar": u"\u0645\u0624\u062c\u0644\u0629"},
+    "Cancelled": {"ar": u"\u0645\u0644\u063a\u0627\u0629"},
+    "Suspended": {"ar": u"\u0645\u0648\u0642\u0648\u0641\u0629"},
+    "Next kick-off": {"ar": u"\u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629"},
+    "No postponed or cancelled matches": {"ar": u"\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0645\u0624\u062c\u0644\u0629 \u0623\u0648 \u0645\u0644\u063a\u0627\u0629"},
+    "Loading news...": {"ar": u"\u062c\u0627\u0631\u064d \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0623\u062e\u0628\u0627\u0631..."},
+    "No news right now": {"ar": u"\u0644\u0627 \u062a\u0648\u062c\u062f \u0623\u062e\u0628\u0627\u0631 \u062d\u0627\u0644\u064a\u064b\u0627"},
+    "more competitions": {"ar": u"\u0628\u0637\u0648\u0644\u0627\u062a \u0623\u062e\u0631\u0649"},
+}.items():
+    TRANSLATIONS.setdefault(_k, _v)
+
+WC_DB_WIDGETS = ("wc_db_n0", "wc_db_n1", "wc_db_n2", "wc_db_c0", "wc_db_c1", "wc_db_c2", "wc_db_t0", "wc_db_ll", "wc_db_lr",
+                 "wc_db_t1", "wc_db_alert", "wc_db_t2", "wc_db_news")
+WC_NEWS = {"ts": 0, "items": [], "busy": False, "lang": ""}
+WC_NEWS_TTL = 900
+
+
+def _wc_fetch_headlines(feeds, max_items=6):
+    out = []
+    for url in feeds:
+        if len(out) >= max_items:
+            break
+        try:
+            req = Request(url)
+            req.add_header("User-Agent", "Mozilla/5.0")
+            raw = urlopen(req, timeout=8).read().decode("utf-8", errors="ignore")
+            for t in re.findall(r"<item>.*?<title>\s*(.*?)\s*</title>", raw, re.DOTALL):
+                t = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", t).strip()
+                t = t.replace("&amp;", "&").replace("&quot;", '"').replace("&#39;", "'").replace("&apos;", "'")
+                if t and t not in out:
+                    out.append(t)
+                    if len(out) >= max_items:
+                        break
+        except Exception as e:
+            log_dbg("[Stadium] news %s: %s" % (url, e))
+    return out
+
+
+def wc_news_kick():
+    """Start a background fetch when the headlines are older than 15 minutes (or in another
+    language). Returns True while a fetch is running."""
+    lang = PLUGIN_LANGUAGE
+    if WC_NEWS["busy"]:
+        return True
+    if WC_NEWS["items"] and WC_NEWS["lang"] == lang and time.time() - WC_NEWS["ts"] < WC_NEWS_TTL:
+        return False
+    feeds = ["https://feeds.bbci.co.uk/sport/football/rss.xml", "https://feeds.bbci.co.uk/sport/rss.xml"]
+    if lang == "ar":
+        feeds = ["https://feeds.bbci.co.uk/arabic/sports/rss.xml"] + feeds
+
+    def work():
+        try:
+            items = _wc_fetch_headlines(feeds, 6)
+            if items:
+                WC_NEWS["items"], WC_NEWS["lang"] = items, lang
+            WC_NEWS["ts"] = time.time()
+        finally:
+            WC_NEWS["busy"] = False
+    WC_NEWS["busy"] = True
+    t = threading.Thread(target=work)
+    t.daemon = True
+    t.start()
+    return True
+
+
+def _wc_cut(text, n):
+    text = u"%s" % (text or u"")
+    return text if len(text) <= n else text[:n - 1].rstrip() + u"\u2026"
+
+
+def wc_today_summary(monitor, day_offset=0):
+    """Counters, per-competition counts and heads-up lines for the day from the loaded matches."""
+    try:
+        day = (datetime.date.today() + datetime.timedelta(days=day_offset)).strftime("%Y-%m-%d")
+    except Exception:
+        day = ""
+    snaps = getattr(monitor, "match_snapshots", {}) or {}
+    seen = set()
+    per, order = {}, []
+    tot = {"live": 0, "fin": 0, "next": 0}
+    alerts, upcoming = [], []
+    for ev in (getattr(monitor, "cached_events", None) or []):
+        eid = str(ev.get('id', ''))
+        if not eid or eid in seen:
+            continue
+        seen.add(eid)
+        sn = snaps.get(eid) or {}
+        if day and sn.get('local_date') and sn.get('local_date') != day:
+            continue
+        lg = sn.get('league_name') or ev.get('league_name') or u""
+        st = sn.get('status_short') or ""
+        state = sn.get('state') or ev.get('status', {}).get('type', {}).get('state', 'pre')
+        h = sn.get('h_name_disp') or sn.get('h_name') or u""
+        a = sn.get('a_name_disp') or sn.get('a_name') or u""
+        if st in ("CAN", "PPD", "SUSP", "SUS") or sn.get('is_postponed') or sn.get('is_suspended'):
+            word = {"CAN": "Cancelled", "PPD": "Postponed"}.get(st, "Postponed" if sn.get('is_postponed') else "Suspended")
+            alerts.append(u"%s:  %s v %s" % (_t(word), h, a))
+            continue
+        k = "live" if state == 'in' else ("fin" if state == 'post' else "next")
+        tot[k] += 1
+        if lg not in per:
+            per[lg] = {"live": 0, "fin": 0, "next": 0}
+            order.append(lg)
+        per[lg][k] += 1
+        if k == "next" and sn.get('local_ts'):
+            upcoming.append((sn.get('local_ts'), sn.get('time_str') or u"", h, a))
+    order.sort(key=lambda l: (-per[l]["live"], -(per[l]["live"] + per[l]["fin"] + per[l]["next"])))
+    if not alerts and upcoming:
+        upcoming.sort()
+        t0, ts, h, a = upcoming[0]
+        alerts.append(u"%s:  %s v %s  %s" % (_t("Next kick-off"), h, a, ts))
+    return tot, [(l, per[l]) for l in order], alerts
 
 
 class SimpleSportsScreen(Screen):
@@ -35683,52 +36988,119 @@ class SimpleSportsScreen(Screen):
         self.is_vnext_theme = (self.monitor.theme_mode != "ucl")
 
         if self.monitor.theme_mode == "ucl":
-            bg_base = "0d1b2e"; top_base = "071020"
-            c_bg = "#" + self.current_alpha + bg_base; c_top = "#" + self.current_alpha + top_base
-            c_bar = c_bg  # Define c_bar so format() doesn't fail
-            # Background is now a named Pixmap widget so we can swap it at runtime
-            # when the user toggles filter modes. The actual image is loaded in
-            # _update_wc_background() which is called from refresh_ui.
-            bg_widget = '<eLabel position="0,0" size="1920,1080" backgroundColor="{c_bg}" zPosition="-2" /><widget name="main_bg" position="0,0" size="1920,1080" zPosition="-1" alphatest="blend" scale="1" />'.format(c_bg=c_bg)
-            top_widget = '<widget name="top_bar" position="0,0" size="1920,100" backgroundColor="{c_top}" zPosition="0" />'.format(c_top=c_top)
-            # Single clean gold separator at the bottom edge of the top bar
-            top_widget += '<eLabel position="0,104" size="1920,2" backgroundColor="#c9a020" zPosition="3" />'
-            header_widget = '<widget name="header_bg" position="0,123" size="1920,34" backgroundColor="{c_bg}" zPosition="0" />'.format(c_bg=c_bg)
-            bar_widget = ""; bottom_widget = '<widget name="bottom_bar" position="0,990" size="1920,90" backgroundColor="{c_top}" zPosition="0" />'.format(c_top=c_top)
-            bottom_widget += '<eLabel position="20,990" size="1880,2" backgroundColor="#c9a020" zPosition="3" />'
-            fg_title = "#c9a020"; bg_title = "#071020"; fg_list_h = "#ffffff"; fg_list_s = "#c9a020"
-            clock_x = 1710; clock_w = 180; clock_a = "center"
+            # ==================================================================
+            # v7.6 World Cup theme - "Broadcast split": match list on the left,
+            # MATCH FOCUS panel on the right, slanted key tabs (see WCListEntry)
+            # ==================================================================
+            c_bg = "#" + self.current_alpha + "07101F"
+            c_top = "#00071020"
+            c_bar = c_bg
+            self._wc = True
+            wc_apply_style()      # v7.6 Stadium style: accent, shape, size
 
-            self.skin = scale_skin_xml("""
-            <screen position="0,0" size="1920,1080" title="SimplySports" flags="wfNoBorder" backgroundColor="#00000000">
-                {bg}
-                {top}
-                <widget name="top_title" position="0,10" size="1920,60" font="SimplySportFont;46" foregroundColor="{fg_t}" backgroundColor="{bg_t}" transparent="1" halign="center" valign="center" zPosition="2" shadowColor="#000000" shadowOffset="-3,-3" />
-                <widget name="top_status" position="1280,30" size="520,30" font="SimplySportFont;22" foregroundColor="#bbbbbb" backgroundColor="{bg_t}" transparent="1" halign="left" zPosition="2" />
-                <widget name="key_menu" position="40,30" size="1000,30" font="SimplySportFont;22" foregroundColor="#bbbbbb" backgroundColor="{bg_t}" transparent="1" halign="left" zPosition="2" />
-                <widget name="credit" position="1800,20" size="100,30" font="SimplySportFont;20" foregroundColor="#888888" backgroundColor="{bg_t}" transparent="1" halign="right" zPosition="2" />
-                <widget name="clock" position="{cx},75" size="{cw},35" font="SimplySportFont;28" foregroundColor="{fg_ls}" backgroundColor="{c_bar}" transparent="1" halign="{ca}" zPosition="2" />
-                {bar}
-                <widget name="league_title" position="50,75" size="500,35" font="SimplySportFont;28" foregroundColor="{fg_lh}" backgroundColor="{c_bar}" transparent="1" halign="left" zPosition="1" />
-                <widget name="list_title" position="0,75" size="1920,35" font="SimplySportFont;28" foregroundColor="{fg_ls}" backgroundColor="{c_bar}" transparent="1" halign="center" zPosition="1" />
-                <widget name="screen_info" position="400,105" size="1120,20" font="SimplySportFont;16" foregroundColor="#c9a020" backgroundColor="{c_bar}" transparent="1" halign="center" zPosition="2" />
-                {header}
-                <widget name="head_status" position="30,125" size="80,30" font="SimplySportFont;18" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="center" zPosition="1" />
-                <widget name="head_home" position="110,125" size="660,30" font="SimplySportFont;20" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="right" zPosition="1" />
-                <widget name="head_league" position="850,125" size="220,30" font="SimplySportFont;18" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="center" zPosition="1" />
-                <widget name="head_score" position="0,0" size="0,0" font="SimplySportFont;20" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="center" zPosition="0" />
-                <widget name="head_away" position="1150,125" size="520,30" font="SimplySportFont;20" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="left" zPosition="1" />
-                <widget name="head_time" position="1710,125" size="180,30" font="SimplySportFont;20" foregroundColor="{fg_ls}" backgroundColor="{bg_t}" transparent="1" halign="center" zPosition="1" />
-                <widget name="list" position="0,170" size="1920,800" scrollbarMode="showOnDemand" transparent="1" backgroundColorSelected="#002D3C82" zPosition="1" />
-                {bottom}
-                <widget name="key_ch" position="0,972" size="1920,18" font="SimplySportFont;17" foregroundColor="#888888" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-                <widget name="key_red" position="40,1005" size="340,60" font="SimplySportFont;30" foregroundColor="#CC0000" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-                <widget name="key_green" position="400,1005" size="340,60" font="SimplySportFont;30" foregroundColor="#00FF85" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-                <widget name="key_yellow" position="760,1005" size="340,60" font="SimplySportFont;30" foregroundColor="#FFD700" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-                <widget name="key_blue" position="1120,1005" size="340,60" font="SimplySportFont;30" foregroundColor="#00AAFF" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-                <widget name="key_epg" position="1480,1005" size="400,60" font="SimplySportFont;30" foregroundColor="#BB77EE" backgroundColor="{c_top}" transparent="1" halign="center" valign="center" />
-            </screen>
-            """.format(bg=bg_widget, top=top_widget, bar=bar_widget, header=header_widget, bottom=bottom_widget, fg_t=fg_title, bg_t=bg_title, fg_lh=fg_list_h, fg_ls=fg_list_s, cx=clock_x, cw=clock_w, ca=clock_a, c_bar=c_bar, c_top=c_top))
+            def _pix(name, x, y, w, h, z=0):
+                return '<widget name="{n}" position="{x},{y}" size="{w},{h}" zPosition="{z}" alphatest="blend" />'.format(n=name, x=x, y=y, w=w, h=h, z=z)
+
+            def _lbl(name, x, y, w, h, size, fg, halign="left", z=2, valign="center"):
+                return ('<widget name="{n}" position="{x},{y}" size="{w},{h}" font="SimplySportFont;{s}" foregroundColor="{fg}" '
+                        'backgroundColor="#00071020" transparent="1" halign="{ha}" valign="{va}" zPosition="{z}" />').format(
+                            n=name, x=x, y=y, w=w, h=h, s=size, fg=fg, ha=halign, va=valign, z=z)
+
+            parts = ['<eLabel position="0,0" size="1920,1080" backgroundColor="{c}" zPosition="-3" />'.format(c=c_bg),
+                     '<widget name="main_bg" position="0,0" size="1920,1080" zPosition="-2" alphatest="blend" scale="1" />',
+                     _pix("wc_head_bg", 0, 0, 1920, 134, -1), _pix("wc_foot_bg", 0, 940, 1920, 140, -1),
+                     # header
+                     _pix("logo_mark", 40, 26, 72, 72, 2),
+                     _lbl("top_title", 128, 22, 760, 56, 40, "#FFFFFF"),
+                     _lbl("league_title", 130, 80, 560, 34, 22, "#F0C860"),
+                     _lbl("list_title", 700, 80, 560, 34, 22, "#C8D2E2"),
+                     _lbl("clock", 1480, 18, 400, 60, 44, "#FFFFFF", "right"),
+                     _lbl("top_status", 1270, 84, 610, 30, 18, "#9AA7BD", "right"),
+                     _lbl("credit", 1480, 112, 400, 20, 15, "#5F6E88", "right"),
+                     _pix("wc_rule", 0, 124, 760, 6, 1),
+                     '<eLabel position="760,126" size="1160,2" backgroundColor="#0024406A" zPosition="1" />',
+                     # filter chips + live / next line
+                     _pix("wc_chip_bg0", 40, 146, 150, 44, 1), _pix("wc_chip_bg1", 200, 146, 150, 44, 1),
+                     _pix("wc_chip_bg2", 360, 146, 150, 44, 1), _pix("wc_chip_bg3", 520, 146, 150, 44, 1),
+                     _lbl("wc_chip0", 40, 146, 150, 44, 20, "#071020", "center", 2),
+                     _lbl("wc_chip1", 200, 146, 150, 44, 20, "#9AA7BD", "center", 2),
+                     _lbl("wc_chip2", 360, 146, 150, 44, 20, "#9AA7BD", "center", 2),
+                     _lbl("wc_chip3", 520, 146, 150, 44, 20, "#9AA7BD", "center", 2),
+                     '<widget name="live_indicator" position="700,150" size="404,36" font="SimplySportFont;18" foregroundColor="#FF3B3B" backgroundColor="#00071020" transparent="1" halign="right" valign="center" zPosition="2" />',
+                     # match list
+                     '<widget name="list" position="32,204" size="1072,%d" scrollbarMode="showNever" transparent="1" backgroundColorSelected="#00071020" zPosition="1" />' % (5 * 132 if WC_ROW_H == 132 else 6 * 112),
+                     _lbl("screen_info", 40, 882, 1064, 28, 17, "#C9A020"),
+                     # MATCH FOCUS panel
+                     _pix("wc_panel", 1136, 146, 752, 776, 0),
+                     _pix("wc_panel_tab", 1172, 146, 270, 7, 1),
+                     _lbl("wc_fp_title", 1176, 166, 330, 32, 20, "#F0C860"),
+                     _lbl("wc_fp_meta", 1460, 166, 336, 32, 18, "#9AA7BD", "right"),
+                     _pix("wc_fp_hlogo", 1241, 202, 170, 170, 2), _pix("wc_fp_alogo", 1613, 202, 170, 170, 2),
+                     _pix("wc_fp_llogo", 1806, 160, 44, 44, 2),
+                     _lbl("wc_fp_center", 1416, 214, 192, 100, 62, "#FFFFFF", "center"),
+                     _lbl("wc_fp_sub", 1396, 316, 232, 40, 22, "#F0C860", "center"),
+                     _lbl("wc_fp_hname", 1146, 372, 360, 44, 26, "#FFFFFF", "center"),
+                     _lbl("wc_fp_aname", 1518, 372, 360, 44, 26, "#FFFFFF", "center"),
+                     _lbl("wc_fp_bar_title", 1176, 438, 500, 28, 18, "#9AA7BD"),
+                     '<widget name="wc_fp_bar_track" position="1176,470" size="672,14" backgroundColor="#00283C5F" zPosition="2" />',
+                     '<widget name="wc_fp_bar_home" position="1176,470" size="200,14" backgroundColor="#0000B4FF" zPosition="3" />',
+                     '<widget name="wc_fp_bar_away" position="1648,470" size="200,14" backgroundColor="#00F0C860" zPosition="3" />',
+                     _lbl("wc_fp_pct_home", 1176, 490, 220, 34, 24, "#00B4FF"),
+                     _lbl("wc_fp_pct_mid", 1412, 492, 200, 30, 20, "#9AA7BD", "center"),
+                     _lbl("wc_fp_pct_away", 1628, 490, 220, 34, 24, "#F0C860", "right"),
+                     _lbl("wc_fp_form_title", 1176, 548, 300, 28, 18, "#9AA7BD"),
+                     '<widget name="wc_fp_rule" position="1176,622" size="672,2" backgroundColor="#0024406A" zPosition="2" />']
+            # v7.6: TODAY dashboard (Global Soccer Today card selected)
+            for i, (cx, col) in enumerate(((1176, "#FF4D4D"), (1400, "#FFFFFF"), (1624, "#F0C860"))):
+                parts += [_lbl("wc_db_n%d" % i, cx, 204, 224, 58, 46, col, "center"),
+                          _lbl("wc_db_c%d" % i, cx, 262, 224, 24, 16, "#9AA7BD", "center")]
+            parts += [_lbl("wc_db_t0", 1176, 302, 672, 26, 17, "#F0C860"),
+                      '<widget name="wc_db_ll" position="1176,332" size="430,186" font="SimplySportFont;20" foregroundColor="#FFFFFF" '
+                      'transparent="1" halign="left" valign="top" zPosition="2" />',
+                      '<widget name="wc_db_lr" position="1606,332" size="242,186" font="SimplySportFont;20" foregroundColor="#9AA7BD" '
+                      'transparent="1" halign="right" valign="top" zPosition="2" />',
+                      _lbl("wc_db_t1", 1176, 528, 672, 26, 17, "#F0C860"),
+                      '<widget name="wc_db_alert" position="1176,556" size="672,62" font="SimplySportFont;20" foregroundColor="#FFB74D" '
+                      'transparent="1" halign="left" valign="top" zPosition="2" />',
+                      _lbl("wc_db_t2", 1176, 630, 672, 26, 17, "#F0C860"),
+                      '<widget name="wc_db_news" position="1176,658" size="672,240" font="SimplySportFont;20" foregroundColor="#FFFFFF" '
+                      'transparent="1" halign="left" valign="top" zPosition="2" />']
+            # v7.6: goals - each team's scorers under its own side
+            parts += [_lbl("wc_fg_title", 1176, 636, 672, 24, 17, "#9AA7BD", "center"),
+                      '<widget name="wc_fg_h" position="1176,664" size="330,134" font="SimplySportFont;20" foregroundColor="#FFFFFF" '
+                      'transparent="1" halign="left" valign="top" zPosition="2" />',
+                      '<widget name="wc_fg_a" position="1518,664" size="330,134" font="SimplySportFont;20" foregroundColor="#FFFFFF" '
+                      'transparent="1" halign="right" valign="top" zPosition="2" />',
+                      '<widget name="wc_fg_mid" position="1511,668" size="2,122" backgroundColor="#0024406A" zPosition="2" />']
+            # v7.6: live stats (possession, shots, on target, corners) - one line each, bars from the middle
+            for i in range(4):
+                y = 436 + i * 46
+                parts += [_lbl("wc_fs%d_h" % i, 1176, y, 220, 26, 21, "#FFFFFF"),
+                          _lbl("wc_fs%d_t" % i, 1396, y, 232, 26, 17, "#9AA7BD", "center"),
+                          _lbl("wc_fs%d_a" % i, 1628, y, 220, 26, 21, "#FFFFFF", "right"),
+                          '<widget name="wc_fs%d_trh" position="1176,%d" size="332,8" backgroundColor="#00283C5F" zPosition="2" />' % (i, y + 30),
+                          '<widget name="wc_fs%d_tra" position="1516,%d" size="332,8" backgroundColor="#00283C5F" zPosition="2" />' % (i, y + 30),
+                          '<widget name="wc_fs%d_hb" position="1308,%d" size="200,8" backgroundColor="#0000B4FF" zPosition="3" />' % (i, y + 30),
+                          '<widget name="wc_fs%d_ab" position="1516,%d" size="200,8" backgroundColor="#00F0C860" zPosition="3" />' % (i, y + 30)]
+            for i in range(5):
+                parts.append(_pix("wc_fp_hform%d" % i, 1176 + i * 30, 582, 20, 20, 2))
+                parts.append(_pix("wc_fp_aform%d" % i, 1828 - (4 - i) * 30, 582, 20, 20, 2))
+            for i in range(5):
+                parts.append(_lbl("wc_fp_k%d" % i, 1176, 640 + i * 52, 210, 40, 18, "#9AA7BD"))
+                parts.append(_lbl("wc_fp_v%d" % i, 1390, 640 + i * 52, 458, 40, 23, "#FFFFFF"))
+            # footer: four slanted key tabs with icons, hints on the right
+            for i, key in enumerate(("red", "green", "yellow", "blue")):
+                x = 40 + i * 350
+                parts.append(_pix("wc_key_bg_" + key, x, 962, 334, 60, 1))
+                parts.append(_pix("navicon_" + key, x + 34, 974, 36, 36, 2))
+                parts.append('<widget name="key_{k}" position="{x},962" size="{w},56" font="SimplySportFont;24" foregroundColor="#FFFFFF" '
+                             'backgroundColor="#00071020" transparent="1" halign="center" valign="center" zPosition="2" />'.format(k=key, x=x + 60, w=260))
+            parts += [_lbl("key_epg", 1460, 958, 420, 34, 22, "#C9A8F0", "right"),
+                      _lbl("key_ch", 1460, 994, 420, 28, 18, "#9AA7BD", "right"),
+                      _lbl("key_menu", 40, 1036, 1840, 30, 17, "#6F7F9A", "center")]
+            self.skin = scale_skin_xml(
+                '<screen position="0,0" size="1920,1080" title="SimplySports" flags="wfNoBorder" backgroundColor="#00000000">'
+                + wc_skin_colours("".join(parts)) + '</screen>')
 
         else:
             # ==================================================================
@@ -35909,13 +37281,47 @@ class SimpleSportsScreen(Screen):
         self["list"].l.setFont(1, gFont("SimplySportFont", sf(28)))
         self["list"].l.setFont(2, gFont("SimplySportFont", sf(38)))
         self["list"].l.setFont(3, gFont("SimplySportFont", sf(17)))
-        self["list"].l.setItemHeight(sy(136 if self.is_vnext_theme else 90))
+        self["list"].l.setFont(4, gFont("SimplySportFont", sf(34)))   # v7.6 Stadium: big team names
+        self["list"].l.setFont(5, gFont("SimplySportFont", sf(21)))   # v7.6 Stadium: scorers / win chance after the names
+        self["list"].l.setItemHeight(sy(136 if self.is_vnext_theme else WC_ROW_H))
+        if not self.is_vnext_theme:
+            # v7.6 World Cup theme: chips, MATCH FOCUS panel and key-tab widgets
+            for _n in ("wc_head_bg", "wc_foot_bg", "wc_rule", "wc_panel", "wc_panel_tab", "wc_fp_hlogo", "wc_fp_alogo", "wc_fp_llogo"):
+                self[_n] = Pixmap()
+            for _i in range(4):
+                self["wc_chip_bg%d" % _i] = Pixmap()
+                self["wc_chip%d" % _i] = Label("")
+            self["wc_fp_center"] = SSFitLabel(u"", 62, 30, "SimplySportFont")   # v7.6: 3-digit scores fit
+            self["wc_fp_hname"] = SSFitLabel(u"", 26, 17, "SimplySportFont")
+            self["wc_fp_aname"] = SSFitLabel(u"", 26, 17, "SimplySportFont")
+            self["wc_fp_meta"] = SSFitLabel(u"", 18, 13, "SimplySportFont")
+            for _n in ("wc_fp_title", "wc_fp_sub",
+                       "wc_fp_bar_title", "wc_fp_bar_track", "wc_fp_bar_home", "wc_fp_bar_away",
+                       "wc_fp_pct_home", "wc_fp_pct_mid", "wc_fp_pct_away", "wc_fp_form_title", "wc_fp_rule"):
+                self[_n] = Label("")
+            for _n in WC_DB_WIDGETS:
+                self[_n] = Label("")
+            for _n in ("wc_fg_title", "wc_fg_h", "wc_fg_a", "wc_fg_mid"):
+                self[_n] = Label("")
+            for _i in range(4):
+                for _s in ("h", "t", "a", "trh", "tra", "hb", "ab"):
+                    self["wc_fs%d_%s" % (_i, _s)] = Label("")
+            for _i in range(5):
+                self["wc_fp_hform%d" % _i] = Pixmap()
+                self["wc_fp_aform%d" % _i] = Pixmap()
+                self["wc_fp_k%d" % _i] = Label("")
+                self["wc_fp_v%d" % _i] = SSFitLabel(u"", 23, 17, "SimplySportFont")
+            for _key in ("red", "green", "yellow", "blue"):
+                self["wc_key_bg_" + _key] = Pixmap()
+            self._wc_counts = (0, 0, 0, 0)
         # v7.5: nav keys re-centre themselves on their coloured line when the text changes
         self["key_red"] = SSNavLabel(_t("League List"), self, "red"); self["key_green"] = SSNavLabel(_t("Mini Bar"), self, "green"); self["key_yellow"] = SSNavLabel(_t("Livescore.cz"), self, "yellow"); self["key_blue"] = SSNavLabel(_t("Fans Zone"), self, "blue")
         self["key_epg"] = SSNavLabel(_t("Info/EPG: Channels"), self, "epg")
         self["key_ch"] = Label(_t("< > / << >> Browse Days"))
         self["list"].onSelectionChanged.append(self.on_selection_changed)
 
+        if not self.is_vnext_theme:
+            self.onLayoutFinish.append(self._wc_layout)      # v7.6 World Cup theme shapes
         if self.is_vnext_theme:
             # Load the static pixmap assets generated for the vNext theme. Missing
             # files degrade gracefully (flat colour fallback from the eLabel bg).
@@ -36083,11 +37489,7 @@ class SimpleSportsScreen(Screen):
         """The top row as two halves (vNext) or, in the UCL theme, the focused half's card."""
         self._nav_base_entry = nav_entry
         half = self._nav_half()
-        if getattr(self.monitor, "theme_mode", "") == "ucl":
-            if half == "fans":
-                return ("NAV_CARD", _t("FANS"), _t("Fans Zone"), _t("ENTER \u2794"),
-                        _t("Predict today's scores and cheer your team"), "", False, False, None, None, 0, 0)
-            return nav_entry
+        # v7.6: the World Cup theme shows both halves too (WCListEntry)
         is_return = nav_entry[3] == _t("RETURN \u2794")
         title = _t("Return to My Leagues") if is_return else _t("Global Soccer Today")
         sub = _t("Back to your favourite leagues") if is_return else _t("50+ leagues worldwide")
@@ -36120,8 +37522,20 @@ class SimpleSportsScreen(Screen):
     def _lr_stepper(self):
         st = getattr(self, "_lr", None)
         if st is None:
-            st = self._lr = OnePageStep(lambda: self["list"], self._after_lr)
+            st = self._lr = OnePageStep(lambda: self["list"], self._after_lr, page=self._lr_page)
         return st
+
+    def _lr_page(self):
+        """LEFT/RIGHT jump = the rows the list shows, so the receiver's page scroll keeps the
+        cursor on the same screen row (Stadium Large: 5, Compact / default theme: 6)."""
+        ih = sy(136 if self.is_vnext_theme else WC_ROW_H)
+        try:
+            n = int(self["list"].instance.size().height() // max(1, ih))
+            if n >= 1:
+                return n
+        except Exception:
+            pass
+        return 5 if (not self.is_vnext_theme and WC_ROW_H == 132) else 6
 
     def _lr_top_row(self, half):
         def handle(pre, cur):
@@ -36155,6 +37569,8 @@ class SimpleSportsScreen(Screen):
             self._lr_stepper().selection_changed()
         except Exception:
             pass
+        if not self.is_vnext_theme:
+            self._wc_focus_kick()
         try:
             self.update_blue_button()
             self.update_screen_info()
@@ -36380,6 +37796,367 @@ class SimpleSportsScreen(Screen):
                 self._ss_hl_put(st, st["shown"] if st["gles"] else st["base"])
             except Exception:
                 pass
+
+    # --- v7.6 World Cup theme: shapes, chips and the MATCH FOCUS panel ------------
+    def _wc_layout(self):
+        try:        # v7.6: the list holds whole cards only (no part-row from scaling at 720p)
+            inst = self["list"].instance
+            rows = 5 if WC_ROW_H == 132 else 6
+            want = rows * sy(WC_ROW_H)
+            if inst is not None and inst.size().height() != want:
+                inst.resize(eSize(inst.size().width(), want))
+        except Exception as e:
+            log_dbg("Stadium list rows: %s" % e)
+        try:
+            nv = (7, 16, 31)
+            wc_set_shape(self, "wc_head_bg", "rect", nv + (235,), fade=(235, 150))
+            wc_set_shape(self, "wc_foot_bg", "rect", nv + (150,), fade=(150, 240))
+            wc_set_shape(self, "wc_rule", "slant", wc_acc(), cut=sy(6))
+            wc_set_shape(self, "wc_panel", wc_kind(), (16, 34, 64, 236), (36, 58, 96, 255), max(1, sy(2)), sy(36))
+            wc_set_shape(self, "wc_panel_tab", "slant", wc_acc(), cut=sy(7))
+            for key, col in (("red", (229, 57, 53)), ("green", (67, 160, 71)), ("yellow", (253, 216, 53)), ("blue", (30, 136, 229))):
+                wc_set_shape(self, "wc_key_bg_" + key, "slant", (16, 34, 64, 235), col + (255,), max(2, sy(3)), sy(18))
+            base = resolveFilename(SCOPE_PLUGINS, "Extensions/SimplySports/icons/vnext/")
+            ss_pixmap(self["logo_mark"], base + "header/logo_mark.png")
+            for key, f in (("red", "nav_leagues.png"), ("green", "nav_minibar.png"), ("yellow", "nav_arena.png"), ("blue", "nav_watchparty.png")):
+                if not ss_pixmap(self["navicon_" + key], base + "nav/" + f):
+                    self["navicon_" + key].hide()
+            self["wc_fp_title"].setText(_t("MATCH FOCUS"))
+            self["wc_fp_form_title"].setText(_t("FORM"))
+            self._wc_chips(None, 0, 0, 0)
+            self._wc_focus_update()
+        except Exception as e:
+            log_dbg("WC layout: %s" % e)
+
+    def _wc_chips(self, count, live, fin, sch):
+        """Chips: TODAY / LIVE / UPCOMING / FINISHED with counts; the active filter is gold."""
+        if count is None:
+            count = live + fin + sch
+        counts = (count, live, sch, fin)
+        names = (_t("TODAY") if getattr(self.monitor, "ch_day_offset", 0) == 0 else _t("ALL"),
+                 _t("LIVE"), _t("UPCOMING"), _t("FINISHED"))
+        active = 1 if getattr(self.monitor, "filter_mode", 2) == 1 else 0
+        x = sx(40)
+        for i in range(4):
+            lbl, bg = self["wc_chip%d" % i], self["wc_chip_bg%d" % i]
+            lbl.setText(u"%s  %d" % (names[i], counts[i]))
+            inst, binst = lbl.instance, bg.instance
+            if inst is None or binst is None:
+                continue
+            w = inst.calculateSize().width() + sx(44)
+            h = inst.size().height()
+            inst.resize(eSize(w, h))
+            binst.resize(eSize(w, h))
+            inst.move(ePoint(x, inst.position().y()))
+            binst.move(ePoint(x, binst.position().y()))
+            on = i == active
+            wc_set_shape(self, "wc_chip_bg%d" % i, "pill", (wc_acc() if on else (22, 44, 80, 235)))
+            inst.setForegroundColor(gRGB(WC_NAVY if on else (WC_RED if (i == 1 and live) else WC_DIM)))
+            x += w + sx(14)
+        self._wc_counts = counts
+
+    def _wc_focus_kick(self):
+        t = getattr(self, "_wc_focus_timer", None)
+        if t is None:
+            t = self._wc_focus_timer = eTimer()
+            safe_connect(t, self._wc_focus_update)
+        t.start(70, True)
+
+    def _wc_show(self, names, on):
+        for n in names:
+            try:
+                (self[n].show if on else self[n].hide)()
+            except Exception:
+                pass
+
+    def _wc_rows(self, rows, first=0):
+        """Fill the panel's key / value lines (empty ones are skipped), from line 'first'."""
+        rows = [(k, v) for (k, v) in rows if v][:5 - first]
+        for i in range(5):
+            j = i - first
+            k, v = rows[j] if 0 <= j < len(rows) else (u"", u"")
+            self["wc_fp_k%d" % i].setText(k)
+            self["wc_fp_v%d" % i].setText(v)
+
+    def _wc_bar(self, title, hv, av, mid=True):
+        """Two-colour bar (home cyan from the left, away gold from the right)."""
+        tr = self["wc_fp_bar_track"].instance
+        hb, ab = self["wc_fp_bar_home"].instance, self["wc_fp_bar_away"].instance
+        names = ("wc_fp_bar_title", "wc_fp_bar_track", "wc_fp_bar_home", "wc_fp_bar_away",
+                 "wc_fp_pct_home", "wc_fp_pct_mid", "wc_fp_pct_away")
+        if not title or (hv <= 0 and av <= 0) or tr is None:
+            self._wc_show(names, False)
+            return
+        self._wc_show(names, True)
+        tot = max(1.0, float(hv + av) if not mid else 100.0)
+        x0, y0, w, h = tr.position().x(), tr.position().y(), tr.size().width(), tr.size().height()
+        hw = int(w * hv / tot)
+        aw = int(w * av / tot)
+        hb.move(ePoint(x0, y0))
+        hb.resize(eSize(max(1, hw), h))
+        ab.move(ePoint(x0 + w - max(1, aw), y0))
+        ab.resize(eSize(max(1, aw), h))
+        self["wc_fp_bar_title"].setText(title)
+        self["wc_fp_pct_home"].setText(u"%d%%" % int(round(hv)))
+        self["wc_fp_pct_away"].setText(u"%d%%" % int(round(av)))
+        d = 100 - int(round(hv)) - int(round(av))
+        self["wc_fp_pct_mid"].setText((u"%s %d%%" % (_t("Draw"), d)) if (mid and d > 0) else u"")
+
+    def _wc_dashboard(self, title, day_lbl):
+        """Right-hand panel while the Global Soccer Today / My Leagues card is selected."""
+        for i in range(5):
+            self["wc_fp_k%d" % i].setText(u"")
+            self["wc_fp_v%d" % i].setText(u"")
+        for n in ("wc_fp_center", "wc_fp_sub", "wc_fp_hname", "wc_fp_aname"):
+            self[n].setText(u"")
+        self._wc_show(("wc_fp_hname",), False)
+        self["wc_fp_title"].setText(title.upper() if title else _t("SIMPLY SPORTS"))
+        self["wc_fp_meta"].setText(day_lbl)
+        tot, comps, alerts = wc_today_summary(self.monitor, getattr(self.monitor, "ch_day_offset", 0))
+        for i, (k, cap) in enumerate((("live", "LIVE"), ("fin", "FINISHED"), ("next", "UPCOMING"))):
+            self["wc_db_n%d" % i].setText(str(tot[k]))
+            self["wc_db_c%d" % i].setText(_t(cap))
+        self["wc_db_t0"].setText(_t("TODAY BY COMPETITION"))
+        names, counts = [], []
+        show = comps if len(comps) <= 6 else comps[:5]
+        for lg, c in show:
+            names.append(_wc_cut(_league_name(lg) if lg else u"-", 30))
+            bits = []
+            if c["live"]:
+                bits.append(u"%d %s" % (c["live"], _t("LIVE")))
+            if c["fin"]:
+                bits.append(u"%d %s" % (c["fin"], _t("FT")))
+            if c["next"]:
+                bits.append(u"%d %s" % (c["next"], _t("NEXT")))
+            counts.append(u"  \u2022  ".join(bits))
+        if len(comps) > 6:
+            names.append(u"+%d %s" % (len(comps) - 5, _t("more competitions")))
+            counts.append(u"")
+        self["wc_db_ll"].setText(u"\n".join(names))
+        self["wc_db_lr"].setText(u"\n".join(counts))
+        self["wc_db_t1"].setText(_t("HEADS-UP"))
+        self["wc_db_alert"].setText(u"\n".join(_wc_cut(a, 58) for a in alerts[:2]) if alerts else _t("No postponed or cancelled matches"))
+        self["wc_db_t2"].setText(_t("SPORTS NEWS"))
+        busy = wc_news_kick()
+        items = WC_NEWS["items"]
+        if items:
+            self["wc_db_news"].setText(u"\n".join(u"\u2022  " + _wc_cut(t, 56) for t in items[:6]))
+        else:
+            self["wc_db_news"].setText(_t("Loading news...") if busy else _t("No news right now"))
+        self._wc_show(WC_DB_WIDGETS, True)
+        if busy:                # look again shortly; the panel refreshes when the headlines arrive
+            t = getattr(self, "_wc_news_timer", None)
+            if t is None:
+                t = self._wc_news_timer = eTimer()
+                safe_connect(t, self._wc_news_poll)
+            self._wc_news_tries = 0
+            t.start(1500, True)
+
+    def _wc_news_poll(self):
+        try:
+            self._wc_news_tries = getattr(self, "_wc_news_tries", 0) + 1
+            if WC_NEWS["busy"] and self._wc_news_tries < 20:
+                self._wc_news_timer.start(1500, True)
+                return
+            self._wc_focus_update()
+        except Exception:
+            pass
+
+    def _wc_goals(self, hg, ag):
+        """Each team's scorers under its own side of the panel."""
+        on = bool(hg or ag)
+        self._wc_show(("wc_fg_title", "wc_fg_h", "wc_fg_a", "wc_fg_mid"), on)
+        self["wc_fg_title"].setText(_t("GOALS") if on else u"")
+        self["wc_fg_h"].setText(u"\n".join(hg))
+        self["wc_fg_a"].setText(u"\n".join(ag))
+
+    def _wc_full_league(self, e):
+        """Full competition name of the selected match (the row only has the short code)."""
+        try:
+            idx = self["list"].getSelectedIndex()
+            mid = self.current_match_ids[idx] if idx is not None and 0 <= idx < len(self.current_match_ids) else None
+            ev = self.monitor.event_map.get(mid) if mid else None
+            if not ev and mid:
+                ev = next((x for x in (getattr(self.monitor, "cached_events", None) or []) if x.get('id') == mid), None)
+            name = (ev or {}).get('league_name') or u""
+            if not name and mid:
+                name = (getattr(self.monitor, "match_snapshots", {}).get(str(mid)) or {}).get('league_name') or u""
+            return _league_name(name) if name else u""
+        except Exception:
+            return u""
+
+    def _wc_stats(self, stats):
+        """Up to four stat lines: home value | NAME | away value, and a bar from the middle
+        for each side (fraction 0..1 of its half)."""
+        for i in range(4):
+            names = ["wc_fs%d_%s" % (i, s) for s in ("h", "t", "a", "trh", "tra", "hb", "ab")]
+            if i >= len(stats):
+                self._wc_show(names, False)
+                continue
+            lbl, hv, av, hf, af = stats[i]
+            self._wc_show(names, True)
+            self["wc_fs%d_t" % i].setText(lbl)
+            self["wc_fs%d_h" % i].setText(hv)
+            self["wc_fs%d_a" % i].setText(av)
+            try:
+                th, ta = self["wc_fs%d_trh" % i].instance, self["wc_fs%d_tra" % i].instance
+                hb, ab = self["wc_fs%d_hb" % i].instance, self["wc_fs%d_ab" % i].instance
+                hw = max(1, int(th.size().width() * max(0.0, min(1.0, hf))))
+                aw = max(1, int(ta.size().width() * max(0.0, min(1.0, af))))
+                hb.move(ePoint(th.position().x() + th.size().width() - hw, th.position().y()))
+                hb.resize(eSize(hw, th.size().height()))
+                ab.move(ePoint(ta.position().x(), ta.position().y()))
+                ab.resize(eSize(aw, ta.size().height()))
+                (hb.show if hf > 0 else hb.hide)()
+                (ab.show if af > 0 else ab.hide)()
+            except Exception:
+                pass
+
+    def _wc_form(self, side, form):
+        form = re.sub(r"[^WDL]", "", str(form or "").upper())[:5]
+        for i in range(5):
+            n = "wc_fp_%sform%d" % (side, i)
+            ch = form[i] if i < len(form) else None
+            p = _ss_card_icon_path("form_%s.png" % ch.lower()) if ch else None
+            if p and ss_pixmap(self[n], p):
+                self[n].show()
+            else:
+                self[n].hide()
+
+    def _wc_focus_update(self):
+        """MATCH FOCUS: everything known about the selected row."""
+        try:
+            if self.is_vnext_theme or self["wc_fp_center"].instance is None:
+                return
+            lst = self["list"]
+            rows = lst.list or []
+            idx = lst.getSelectedIndex()
+            e = list(rows[idx][0]) if (rows and idx is not None and 0 <= idx < len(rows)) else []
+            e += [None] * max(0, 34 - len(e))
+            st = e[0]
+            match_w = ("wc_fp_hlogo", "wc_fp_alogo", "wc_fp_hname", "wc_fp_aname", "wc_fp_form_title")
+            today = getattr(self.monitor, "ch_day_offset", 0) == 0
+            try:
+                day = datetime.date.today() + datetime.timedelta(days=getattr(self.monitor, "ch_day_offset", 0))
+                day_lbl = _t("TODAY") if today else u"%s %s %s" % (_t(day.strftime("%A"))[:3], day.strftime("%d"), _t(day.strftime("%B"))[:3])
+            except Exception:
+                day_lbl = u""
+            self._wc_show(WC_DB_WIDGETS, False)
+            if st in ("LIVE", "FIN", "SCH") or (st and st not in ("NAV_SPLIT", "NAV_CARD", "LEAGUE_HEADER", "INFO")):
+                self._wc_show(match_w, True)
+                self["wc_fp_title"].setText(_t("MATCH FOCUS"))
+                _full = self._wc_full_league(e) or (e[1] or u"")
+                self["wc_fp_meta"].setText(u"%s  \u2022  %s" % (_full, day_lbl) if _full else day_lbl)
+                for side, path in (("h", e[8]), ("a", e[9])):
+                    n = "wc_fp_%slogo" % side
+                    if path and ss_logo_file_ok(path) and ss_show_logo(self, n, path):
+                        self[n].show()
+                    else:
+                        self[n].hide()
+                lp = e[14]
+                if lp and ss_logo_file_ok(lp) and ss_show_logo(self, "wc_fp_llogo", lp):
+                    self["wc_fp_llogo"].show()
+                else:
+                    self["wc_fp_llogo"].hide()
+                self["wc_fp_hname"].setText(u"%s" % (e[2] or u""))
+                self["wc_fp_aname"].setText(u"%s" % (e[4] or u""))
+                sc = _wc_scores(e)
+                live = st == "LIVE"
+                if sc:
+                    txt = u"%d - %d" % sc
+                    try:        # start smaller for basketball scores; SSFitLabel shrinks further if needed
+                        self["wc_fp_center"].fit_size = 62 if len(txt) <= 5 else (48 if len(txt) <= 7 else 42)
+                    except Exception:
+                        pass
+                    self["wc_fp_center"].setText(txt)
+                    self["wc_fp_sub"].setText(u"%s  %s" % (e[5] or u"", _t("LIVE")) if live else _t("FULL TIME"))
+                else:
+                    try:
+                        self["wc_fp_center"].fit_size = 62
+                    except Exception:
+                        pass
+                    self["wc_fp_center"].setText(u"%s" % (e[5] or u""))
+                    self["wc_fp_sub"].setText(wc_countdown(e[5]) if today else day_lbl)
+                try:
+                    self["wc_fp_sub"].instance.setForegroundColor(gRGB(WC_RED if live else WC_GOLD2))
+                except Exception:
+                    pass
+                hp, ap = float(e[27] or 0), float(e[28] or 0)
+                hposs, aposs = float(e[17] or 0), float(e[18] or 0)
+                stats = wc_match_stats(e) if sc else []
+                self._wc_stats(stats)
+                if stats:
+                    self._wc_bar(None, 0, 0)
+                elif sc and (hposs > 0 or aposs > 0):
+                    self._wc_bar(_t("POSSESSION"), hposs, aposs, mid=False)
+                elif not sc and (hp > 0 or ap > 0):
+                    self._wc_bar(_t("WIN PROBABILITY"), hp, ap)
+                else:
+                    self._wc_bar(None, 0, 0)
+                hf, af = (u"", u"") if stats else (e[25] or u"", e[26] or u"")
+                self._wc_show(("wc_fp_form_title",), bool(hf or af))
+                self._wc_form("h", hf)
+                self._wc_form("a", af)
+                f = wc_entry_facts(e[32])
+                comp = u"%s" % (e[1] or u"")
+                m = self.monitor
+                if not (getattr(m, "is_custom_mode", False) or getattr(m, "is_favorite_mode", False) or
+                        getattr(m, "is_all_matches_mode", False) or getattr(self, "is_alternative_view", False)):
+                    comp = self["league_title"].getText() or comp
+                shots = u""
+                try:
+                    if int(e[21] or 0) or int(e[22] or 0):
+                        shots = u"%d (%d)  -  %d (%d)" % (int(e[21] or 0), int(e[23] or 0), int(e[22] or 0), int(e[24] or 0))
+                except Exception:
+                    shots = u""
+                if stats:
+                    shots = u""          # already in the stats block
+                comp = self._wc_full_league(e) or comp
+                hg, ag = wc_goals_by_side(e[32]) if sc else ([], [])
+                self._wc_goals(hg, ag)
+                if sc and (hg or ag):
+                    # goals take the panel's upper lines; the facts go below them
+                    rows_ = [(_t("COMPETITION"), comp), (_t("SHOTS (ON TARGET)"), shots),
+                             (_t("VENUE"), f["venue"]), (_t("ON TV"), f["tv"])]
+                    self._wc_rows(rows_, first=3)
+                elif sc:
+                    rows_ = [(_t("SHOTS (ON TARGET)"), shots), (_t("COMPETITION"), comp),
+                             (_t("VENUE"), f["venue"]), (_t("ON TV"), f["tv"])]
+                    self._wc_rows(rows_)
+                else:
+                    rows_ = [(_t("COMPETITION"), comp), (_t("VENUE"), f["venue"]), (_t("ON TV"), f["tv"]),
+                             (_t("NEWS"), f["news"]), (_t("KICK-OFF"), u"" if today else u"%s  %s" % (day_lbl, e[5] or u""))]
+                    self._wc_rows(rows_)
+                return
+            # not a match: Fans Zone / Global halves, league strip, info
+            self._wc_show(match_w + ("wc_fp_llogo",), False)
+            self._wc_bar(None, 0, 0)
+            self._wc_goals([], [])
+            self._wc_stats([])
+            self._wc_form("h", "")
+            self._wc_form("a", "")
+            self["wc_fp_meta"].setText(day_lbl)
+            if (st == "NAV_SPLIT" and e[5] != "fans") or st == "NAV_CARD":
+                self._wc_dashboard(u"%s" % (e[2] or u""), day_lbl)
+                return
+            if st == "NAV_SPLIT" and e[5] == "fans":
+                title, sub = _t("Fans Zone"), _t("Predict today's scores and cheer your team")
+            elif st in ("NAV_SPLIT", "NAV_CARD"):
+                title, sub = u"%s" % (e[2] or u""), u"%s" % (e[4] or u"")
+            elif st == "LEAGUE_HEADER":
+                title, sub = u"%s" % (e[2] or u""), u"%s" % (e[3] or u"")
+            else:
+                title, sub = u"%s" % (e[2] or u""), u""
+            self["wc_fp_title"].setText(_t("SIMPLY SPORTS") if st != "LEAGUE_HEADER" else _t("COMPETITION"))
+            self["wc_fp_center"].setText(u"")
+            self["wc_fp_sub"].setText(u"")
+            self["wc_fp_hname"].setText(u"")
+            self["wc_fp_aname"].setText(u"")
+            self._wc_show(("wc_fp_hname",), True)
+            self["wc_fp_hname"].setText(title)
+            self._wc_rows([(u" ", sub), (u" ", _t("OK: Open") if st in ("NAV_SPLIT", "NAV_CARD") else u"")])
+        except Exception as ex:
+            log_dbg("WC focus: %s" % ex)
 
     def _reset_idle_hint(self):
         """Any real user activity postpones the idle nav hint by another window."""
@@ -36699,6 +38476,10 @@ class SimpleSportsScreen(Screen):
             except Exception:
                 pass
         self._ss_hl_stop()
+        if getattr(self, "_wc_focus_timer", None) is not None:
+            self._wc_focus_timer.stop()
+        if getattr(self, "_wc_news_timer", None) is not None:
+            self._wc_news_timer.stop()
         self.clock_timer.stop()
         self.logo_refresh_timer.stop()
         self.ai_ticker_timer.stop()
@@ -36960,6 +38741,12 @@ class SimpleSportsScreen(Screen):
 
     # ... (Keep Header, Filter, Download helpers unchanged) ...
     def update_header(self, count=None, count_live=0, count_fin=0, count_sch=0):
+        if not getattr(self, "is_vnext_theme", True):
+            try:
+                self._wc_chips(count, count_live, count_fin, count_sch)
+                self._wc_focus_kick()
+            except Exception:
+                pass
         if getattr(self, 'is_alternative_view', False) or getattr(self.monitor, 'is_all_matches_mode', False):
             self["league_title"].setText(_t("Global Soccer Today"))
         elif self.monitor.is_favorite_mode: self["league_title"].setText(_t("Favorite League View"))
@@ -37435,6 +39222,20 @@ class SimpleSportsScreen(Screen):
             self["list"].l.invalidate()
 
     def _update_wc_background(self):
+        # v7.6 Stadium style: a drawn backdrop instead of the photo
+        if self.monitor.theme_mode == "ucl" and wc_style("backdrop") != "photo":
+            try:
+                inst = self["main_bg"].instance
+                p = wc_backdrop_png(wc_style("backdrop"), inst.size().width(), inst.size().height())
+                self._wc_bg_ptr = LoadPixmap(path=p, cached=False)
+                if self._wc_bg_ptr:
+                    inst.setPixmap(self._wc_bg_ptr)
+                return
+            except Exception as e:
+                log_dbg("Stadium backdrop: %s" % e)
+        self._update_wc_background_photo()
+
+    def _update_wc_background_photo(self):
         """Swap the WC background image to match the current day offset.
 
         Images:       wc1.jpg … wc8.jpg  (offset%8 + 1 mapping)
@@ -37510,7 +39311,7 @@ class SimpleSportsScreen(Screen):
             if hit is not None:
                 cache[key] = (gen, hit[1])
                 return hit[1]
-        row = UCLListEntry(entry_data) if theme == "ucl" else VNextListEntry(entry_data, ss_theme_alpha())
+        row = WCListEntry(entry_data, 0) if theme == "ucl" else VNextListEntry(entry_data, ss_theme_alpha())
         if key is not None:
             cache[key] = (gen, row)
         return row
@@ -37581,8 +39382,8 @@ class SimpleSportsScreen(Screen):
             dummy_entry = ("INFO", "", msg, "", "", "", False, "", None, None, 0, 0, False, 0x202020, "")
             empty_list = []
             if self.monitor.theme_mode == "ucl":
-                empty_list.append(UCLListEntry(nav_entry))
-                empty_list.append(UCLListEntry(dummy_entry))
+                empty_list.append(WCListEntry(nav_entry, 0))
+                empty_list.append(WCListEntry(dummy_entry, 0))
             else:
                 empty_list.append(VNextListEntry(nav_entry, ss_theme_alpha()))
                 empty_list.append(VNextListEntry(dummy_entry, ss_theme_alpha()))
@@ -38048,8 +39849,8 @@ class SimpleSportsScreen(Screen):
             dummy_entry = ("INFO", "", msg, "", "", "", False, "", None, None, 0, 0)
             empty_list = []
             if self.monitor.theme_mode == "ucl":
-                empty_list.append(UCLListEntry(nav_entry))
-                empty_list.append(UCLListEntry(dummy_entry))
+                empty_list.append(WCListEntry(nav_entry, 0))
+                empty_list.append(WCListEntry(dummy_entry, 0))
             else:
                 empty_list.append(VNextListEntry(nav_entry, ss_theme_alpha()))
                 empty_list.append(VNextListEntry(dummy_entry, ss_theme_alpha()))
@@ -38125,7 +39926,7 @@ class SimpleSportsScreen(Screen):
         elif d_mode == 1: alert_lbl = _t("Goal Alert: VISUAL")
         else: alert_lbl = _t("Goal Alert: SOUND")
         
-        minibar1_style_lbl = _t("Default") if getattr(self.monitor, "minibar_1_style", "default") == "default" else _t("World Cup")
+        minibar1_style_lbl = _t("Default") if getattr(self.monitor, "minibar_1_style", "default") == "default" else _t("Stadium")
         toast_anim_txt = _t("ON") if getattr(self.monitor, "toast_animation", True) else _t("OFF")
         cur_bg_color_lbl = get_main_bg_color_name(getattr(self.monitor, "main_bg_color", "default"))
         
@@ -38133,6 +39934,7 @@ class SimpleSportsScreen(Screen):
             (_t("Run Quick Setup"), "quick_setup"),
             (_t("Check for Updates"), "update"),
             (_t("Change Interface Theme"), "theme"),
+            (_t("Stadium Theme Style"), "wc_style"),
             (_t("Background Color (Main Theme only): ") + cur_bg_color_lbl, "background_color"),
             (_t("Top Minibar Style: ") + minibar1_style_lbl, "minibar_1_style"),
             (_t("Bottom Minibar Style (Default Theme only)"), "minibar_color"),
@@ -38165,6 +39967,7 @@ class SimpleSportsScreen(Screen):
             elif action == "minibar_color": self.open_minibar_color_selector()
             elif action == "transparency": self.open_transparency_selector()
             elif action == "highlighter": self.open_highlighter_selector()
+            elif action == "wc_style": self.open_wc_style_menu()
             elif action == "toggle_menu":
                 self.monitor.show_in_menu = not self.monitor.show_in_menu
                 self.monitor.save_config()
@@ -38972,6 +40775,35 @@ class SimpleSportsScreen(Screen):
             if self.monitor.transparency != hex_val:
                 self.monitor.transparency = hex_val; self.monitor.save_config(); self.close(True)
 
+    def open_wc_style_menu(self):
+        """Settings > Stadium Theme Style: accent, card shape, card size, backdrop."""
+        opts = [(u"%s: %s" % (_t(WC_STYLE_LABELS[k]), wc_style_label(k)), k) for (k, _v) in WC_STYLE_CHOICES]
+        self.session.openWithCallback(self._wc_style_key, ChoiceBox, title=_t("Stadium Theme Style"), list=opts)
+
+    def _wc_style_key(self, selection):
+        if not selection:
+            return
+        key = selection[1]
+        values = dict(WC_STYLE_CHOICES)[key]
+        opts = [(wc_style_label(key, v), v) for v in values]
+        kwargs = {"title": _t(WC_STYLE_LABELS[key]), "list": opts}
+        if _choicebox_takes_selection():
+            kwargs["selection"] = values.index(wc_style(key))
+        self._wc_style_editing = key
+        self.session.openWithCallback(self._wc_style_value, ChoiceBox, **kwargs)
+
+    def _wc_style_value(self, selection):
+        key = getattr(self, "_wc_style_editing", None)
+        if not selection or not key or selection[1] == wc_style(key):
+            return
+        setattr(self.monitor, "wc_" + key, selection[1])
+        self.monitor.save_config()
+        wc_apply_style()
+        if self.monitor.theme_mode == "ucl":
+            self.close(True)        # rebuilt in the new style
+        else:
+            self.open_wc_style_menu()
+
     def open_highlighter_selector(self):
         opts = [(_t("Glare (sweeps left to right)"), "glare"),
                 (_t("Flash (two quick flashes)"), "flash"),
@@ -38988,7 +40820,7 @@ class SimpleSportsScreen(Screen):
             self._ss_hl_kick()          # show it on the focused card right away
 
     def open_theme_selector(self):
-        menu_list = [(_t("Default"), "default"), ("World Cup 2026", "ucl")]
+        menu_list = [(_t("Default"), "default"), (_t("Stadium"), "ucl")]     # v7.6: the redesigned World Cup theme
         self.session.openWithCallback(self.theme_selected, ChoiceBox, title=_t("Select Theme"), list=menu_list)
 
     def theme_selected(self, selection):
@@ -39968,24 +41800,7 @@ class BroadcastingChannelsScreen(Screen):
 
         # --- SKIN ---
         if self.theme == "ucl":
-            self.skin = scale_skin_xml("""
-            <screen position="center,center" size="1300,980" title="Match Broadcasts" backgroundColor="#00000000" flags="wfNoBorder">
-                <eLabel position="0,0" size="1300,980" backgroundColor="#0d1b2e" zPosition="-1" />
-                <eLabel position="0,0" size="1300,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,976" size="1300,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,0" size="4,980" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="1296,0" size="4,980" backgroundColor="#c9a020" zPosition="1" />
-                <widget name="title" position="30,20" size="1240,50" font="SimplySportFont;38" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" />
-                <eLabel position="30,75" size="1240,2" backgroundColor="#1a3a6b" />
-                <widget name="list" position="30,90" size="1240,720" scrollbarMode="showOnDemand" transparent="1" />
-                <eLabel position="30,822" size="1240,2" backgroundColor="#1a3a6b" />
-                <widget name="key_red" position="30,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#F44336" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_green" position="347,836" size="290,56" font="SimplySportFont;28" foregroundColor="#000000" backgroundColor="#00FF85" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_yellow" position="663,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#FFA000" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_blue" position="980,836" size="290,56" font="SimplySportFont;28" foregroundColor="#FFFFFF" backgroundColor="#0055CC" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="hint" position="30,904" size="1240,50" font="SimplySportFont;24" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" valign="center" />
-            </screen>
-            """)
+            self.skin = wc_menu_skin("title", "hint")   # v7.6 World Cup redesign
         else:
             self.skin = bc_vnext_skin()   # v7.5: the home screen's vNext look
 
@@ -40081,6 +41896,7 @@ class BroadcastingChannelsScreen(Screen):
         except Exception:
             pass
         if self.theme == "ucl":
+            wc_menu_layout(self)       # v7.6: slanted key tabs
             return
         try:
             root = resolveFilename(SCOPE_PLUGINS, "Extensions/SimplySports/icons/vnext/nav/")
@@ -41692,6 +43508,7 @@ STARTER_LEAGUE_SLUGS = ["soccer/uefa.champions", "soccer/eng.1", "soccer/esp.1",
                         "soccer/ita.1", "soccer/ger.1", "soccer/fra.1"]
 # Leagues offered in the setup's league step, in this order (starters first)
 SETUP_LEAGUE_SLUGS = STARTER_LEAGUE_SLUGS + [
+    "soccer/isl.1",            # v7.6: Iraq Stars League (official site, not ESPN)
     "soccer/uefa.europa", "soccer/uefa.europa.conf", "soccer/ksa.1", "soccer/epl.1",
     "soccer/afc.champions", "soccer/caf.champions", "soccer/fifa.world",
     "soccer/eng.fa", "soccer/esp.copa_del_rey", "soccer/usa.1", "basketball/nba",
@@ -47818,35 +49635,7 @@ class MatchHighlightsScreen(Screen):
 
         # XML Skin definition (Wide Broadcast Layout: 1560x880 with 980px list column)
         if self.theme == "ucl":
-            self.skin = scale_skin_xml("""
-            <screen position="center,center" size="1560,880" title="Match Highlights" backgroundColor="#00000000" flags="wfNoBorder">
-                <eLabel position="0,0" size="1560,880" backgroundColor="#0d1b2e" zPosition="-1" />
-                <eLabel position="0,0" size="1560,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,876" size="1560,4" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="0,0" size="4,880" backgroundColor="#c9a020" zPosition="1" />
-                <eLabel position="1556,0" size="4,880" backgroundColor="#c9a020" zPosition="1" />
-                <widget name="title" position="30,18" size="1500,48" font="SimplySportFont;36" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" halign="center" />
-                <widget name="status" position="30,68" size="1500,30" font="SimplySportFont;22" foregroundColor="#8fa8cf" backgroundColor="#0d1b2e" transparent="1" halign="center" />
-                <eLabel position="30,102" size="1500,2" backgroundColor="#1a3a6b" />
-                <widget name="list" position="30,115" size="980,630" scrollbarMode="showOnDemand" transparent="1" />
-                <eLabel position="1030,115" size="2,630" backgroundColor="#1a3a6b" />
-                <eLabel position="1053,113" size="479,244" backgroundColor="#c9a020" zPosition="0" />
-                <eLabel position="1055,115" size="475,240" backgroundColor="#07101c" zPosition="1" />
-                <widget name="thumb_preview" position="1055,115" size="475,240" alphatest="blend" zPosition="2" />
-                <widget name="lbl_video_title" position="1055,362" size="475,64" font="SimplySportFont;23" foregroundColor="#FFFFFF" backgroundColor="#0d1b2e" transparent="1" valign="top" />
-                <widget name="lbl_channel" position="1055,430" size="475,23" font="SimplySportFont;20" foregroundColor="#c9a020" backgroundColor="#0d1b2e" transparent="1" />
-                <widget name="lbl_date" position="1055,455" size="475,21" font="SimplySportFont;19" foregroundColor="#8fa8cf" backgroundColor="#0d1b2e" transparent="1" />
-                <widget name="lbl_duration" position="1055,478" size="475,21" font="SimplySportFont;19" foregroundColor="#8fa8cf" backgroundColor="#0d1b2e" transparent="1" />
-                <eLabel position="1055,502" size="475,2" backgroundColor="#1a3a6b" />
-                <widget name="lbl_description" position="1055,508" size="475,246" font="SimplySportFont;19" foregroundColor="#8fa8cf" backgroundColor="#0d1b2e" transparent="1" valign="top" />
-                <eLabel position="30,760" size="1500,2" backgroundColor="#1a3a6b" />
-                <widget name="key_red" position="30,775" size="285,45" font="SimplySportFont;24" foregroundColor="#FFFFFF" backgroundColor="#F44336" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_green" position="334,775" size="285,45" font="SimplySportFont;24" foregroundColor="#000000" backgroundColor="#00FF85" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_yellow" position="638,775" size="285,45" font="SimplySportFont;24" foregroundColor="#FFFFFF" backgroundColor="#FFA000" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_blue" position="942,775" size="285,45" font="SimplySportFont;24" foregroundColor="#FFFFFF" backgroundColor="#0055CC" transparent="0" zPosition="1" halign="center" valign="center" />
-                <widget name="key_menu" position="1245,775" size="285,45" font="SimplySportFont;22" foregroundColor="#FFFFFF" backgroundColor="#1a3a6b" transparent="0" zPosition="1" halign="center" valign="center" />
-            </screen>
-            """)
+            self.skin = wc_highlights_skin()   # v7.6 World Cup redesign
         else:
             self.skin = scale_skin_xml("""
             <screen position="center,center" size="1560,880" title="Match Highlights" backgroundColor="#00000000" flags="wfNoBorder">
@@ -48198,10 +49987,10 @@ class MatchHighlightsScreen(Screen):
     def build_entry(self, video):
         is_ucl = (self.theme == "ucl")
         c_text = 0xffffff
-        c_dim  = 0x8fa8cf if is_ucl else 0xaaaaaa
-        c_sel  = 0xc9a020 if is_ucl else 0x00FF85
+        c_dim  = 0x9AA7BD if is_ucl else 0xaaaaaa
+        c_sel  = WC_GOLD2 if is_ucl else 0x00FF85
         c_badge_fg = 0xffffff
-        c_badge_bg = 0x1a3a6b if is_ucl else 0x220025
+        c_badge_bg = 0x1A3460 if is_ucl else 0x220025
 
         dur = video.get('duration', '')
         if dur == 'LIVE' or video.get('is_live'):
