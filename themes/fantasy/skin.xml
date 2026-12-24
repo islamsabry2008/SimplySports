@@ -1,0 +1,150 @@
+<!--
+  Fantasy theme - main screen, designed at 1920x1080.
+
+  The plugin's scale_skin_xml() turns every position, size and font into the receiver's
+  resolution (1280x720: x 0.667, 2560x1440: x 1.333), so there is one layout for all.
+  @ASSETS@ is replaced by the folder of the pictures, @STAGE@ by the backdrop for this screen width.
+
+  Side panels, hairlines, key bullets and the depth rings are part of the backdrop: one opaque
+  picture costs less to repaint than a dozen blended widgets.
+  Draw order (zPosition): 0 stage, 1 ball, 2 light on the front panel, 3-8 cards (the nearer
+  the card, the higher), 9 texts of the front card, 5 side panels and bars (never overlap the ball).
+-->
+<screen name="FantasyGlobeScreen" position="0,0" size="1920,1080" title="SimplySports" flags="wfNoBorder" backgroundColor="#00050818">
+	<ePixmap position="0,0" size="1920,1080" pixmap="@ASSETS@/@STAGE@" scale="1" zPosition="0" />
+
+	<!-- header -->
+	<widget name="logo_mark" position="40,16" size="60,60" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="top_title" position="114,12" size="290,44" font="SimplySportFont;33" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_badge" position="412,20" size="128,30" font="SimplySportFont;19" foregroundColor="#00FFFFFF" backgroundColor="#005C80FF" transparent="1" halign="center" valign="center" zPosition="6" />
+	<widget name="league_title" position="116,54" size="430,26" font="SimplySportFont;19" foregroundColor="#0079D8FF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="list_title" position="590,10" size="740,40" font="SimplySportFont;27" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="live_indicator" position="590,52" size="740,28" font="SimplySportFont;18" foregroundColor="#00FF5C7A" backgroundColor="#00060A1C" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="clock" position="1580,10" size="300,46" font="SimplySportFont;38" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="top_status" position="1360,58" size="520,24" font="SimplySportFont;16" foregroundColor="#008A97BD" backgroundColor="#00060A1C" transparent="1" halign="right" valign="center" zPosition="5" />
+
+	<!-- the football; its square is 2 x (432 + 6) px, centre 960,541 -->
+	<widget name="fx_ball" position="522,103" size="876,876" alphatest="blend" scale="1" zPosition="1" />
+	<widget name="fx_plate" position="720,329" size="480,424" alphatest="blend" scale="1" zPosition="2" />
+	<widget name="fx_patch" position="922,818" size="76,76" alphatest="blend" scale="1" zPosition="3" />
+
+	<!-- card pool: 2 nearer the front than 1 and 0; positions are set by the globe engine -->
+	<widget name="fx_c0_h" position="600,600" size="60,60" alphatest="blend" scale="1" zPosition="3" />
+	<widget name="fx_c0_a" position="700,600" size="60,60" alphatest="blend" scale="1" zPosition="3" />
+	<widget name="fx_c0_s" position="600,560" size="168,84" font="SimplySportFont;36" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+	<widget name="fx_c0_t" position="600,520" size="190,30" font="SimplySportFont;19" foregroundColor="#0079D8FF" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+	<widget name="fx_c0_hn" position="600,650" size="120,30" font="SimplySportFont;21" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+	<widget name="fx_c0_an" position="700,650" size="120,30" font="SimplySportFont;21" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+
+	<widget name="fx_c1_h" position="1100,600" size="60,60" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_c1_a" position="1200,600" size="60,60" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_c1_s" position="1100,560" size="168,84" font="SimplySportFont;36" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="6" />
+	<widget name="fx_c1_t" position="1100,520" size="190,30" font="SimplySportFont;19" foregroundColor="#0079D8FF" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="6" />
+	<widget name="fx_c1_hn" position="1100,650" size="120,30" font="SimplySportFont;21" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="6" />
+	<widget name="fx_c1_an" position="1200,650" size="120,30" font="SimplySportFont;21" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="6" />
+
+	<widget name="fx_c2_h" position="782,479" size="96,96" alphatest="blend" scale="1" zPosition="7" />
+	<widget name="fx_c2_a" position="1042,479" size="96,96" alphatest="blend" scale="1" zPosition="7" />
+	<widget name="fx_c2_s" position="876,487" size="168,84" font="SimplySportFont;60" foregroundColor="#00FFFFFF" backgroundColor="#00183070" transparent="1" halign="center" valign="center" noWrap="1" zPosition="8" />
+	<widget name="fx_c2_t" position="850,402" size="220,36" font="SimplySportFont;21" foregroundColor="#00FFFFFF" backgroundColor="#00183070" transparent="1" halign="center" valign="center" noWrap="1" zPosition="9" />
+	<widget name="fx_c2_hn" position="752,584" size="156,40" font="SimplySportFont;32" foregroundColor="#00FFFFFF" backgroundColor="#00183070" transparent="1" halign="center" valign="center" noWrap="1" zPosition="8" />
+	<widget name="fx_c2_an" position="1012,584" size="156,40" font="SimplySportFont;32" foregroundColor="#00FFFFFF" backgroundColor="#00183070" transparent="1" halign="center" valign="center" noWrap="1" zPosition="8" />
+	<widget name="fx_pill" position="870,402" size="180,36" alphatest="blend" scale="1" zPosition="8" />
+	<widget name="fx_foot" position="820,644" size="280,30" font="SimplySportFont;19" foregroundColor="#00A9C6FF" backgroundColor="#00183070" transparent="1" halign="center" valign="center" noWrap="1" zPosition="9" />
+
+	<!-- signpost on the panel above / below: the next row or league -->
+	<widget name="fx_v_l" position="932,160" size="56,56" alphatest="blend" scale="1" zPosition="3" />
+	<widget name="fx_v_t" position="800,222" size="320,34" font="SimplySportFont;22" foregroundColor="#00C3D2F5" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+	<widget name="fx_v_s" position="800,256" size="320,26" font="SimplySportFont;17" foregroundColor="#0079D8FF" backgroundColor="#00101C40" transparent="1" halign="center" valign="center" noWrap="1" zPosition="4" />
+
+	<!-- place in the list, and the row -->
+	<widget name="fx_count" position="524,934" size="170,40" font="SimplySportFont;28" foregroundColor="#00FFFFFF" backgroundColor="#00050818" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_row" position="1186,934" size="210,40" font="SimplySportFont;19" foregroundColor="#0079D8FF" backgroundColor="#00050818" transparent="1" halign="right" valign="center" zPosition="5" />
+
+	<!-- side panels: home team on the left, away team on the right -->
+	<widget name="fx_l_cap" position="66,124" size="410,24" font="SimplySportFont;17" foregroundColor="#0079D8FF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_r_cap" position="1444,124" size="410,24" font="SimplySportFont;17" foregroundColor="#00C79BFF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_l_logo" position="181,156" size="180,180" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_logo" position="1559,156" size="180,180" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_l_name" position="56,346" size="430,50" font="SimplySportFont;38" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_r_name" position="1434,346" size="430,50" font="SimplySportFont;38" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_l_f0" position="201,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_l_f1" position="231,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_l_f2" position="261,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_l_f3" position="291,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_l_f4" position="321,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_f0" position="1579,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_f1" position="1609,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_f2" position="1639,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_f3" position="1669,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_r_f4" position="1699,406" size="20,20" alphatest="blend" scale="1" zPosition="5" />
+	<!-- up to four stat lines; bars grow away from the ball -->
+	<widget name="fx_l_k0" position="66,446" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_l_v0" position="316,446" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_l_t0" position="66,482" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_l_b0" position="266,482" size="210,8" backgroundColor="#001FC8FF" zPosition="6" />
+	<widget name="fx_r_k0" position="1604,446" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_r_v0" position="1444,446" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_r_t0" position="1444,482" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_r_b0" position="1444,482" size="210,8" backgroundColor="#00B06BFF" zPosition="6" />
+	<widget name="fx_l_k1" position="66,504" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_l_v1" position="316,504" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_l_t1" position="66,540" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_l_b1" position="266,540" size="210,8" backgroundColor="#001FC8FF" zPosition="6" />
+	<widget name="fx_r_k1" position="1604,504" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_r_v1" position="1444,504" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_r_t1" position="1444,540" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_r_b1" position="1444,540" size="210,8" backgroundColor="#00B06BFF" zPosition="6" />
+	<widget name="fx_l_k2" position="66,562" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_l_v2" position="316,562" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_l_t2" position="66,598" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_l_b2" position="266,598" size="210,8" backgroundColor="#001FC8FF" zPosition="6" />
+	<widget name="fx_r_k2" position="1604,562" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_r_v2" position="1444,562" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_r_t2" position="1444,598" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_r_b2" position="1444,598" size="210,8" backgroundColor="#00B06BFF" zPosition="6" />
+	<widget name="fx_l_k3" position="66,620" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_l_v3" position="316,620" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_l_t3" position="66,656" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_l_b3" position="266,656" size="210,8" backgroundColor="#001FC8FF" zPosition="6" />
+	<widget name="fx_r_k3" position="1604,620" size="250,32" font="SimplySportFont;18" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_r_v3" position="1444,620" size="160,32" font="SimplySportFont;26" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_r_t3" position="1444,656" size="410,8" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_r_b3" position="1444,656" size="210,8" backgroundColor="#00B06BFF" zPosition="6" />
+	<!-- upcoming match: win chance -->
+	<widget name="fx_l_big" position="66,452" size="410,76" font="SimplySportFont;66" foregroundColor="#001FC8FF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_l_bcap" position="66,528" size="410,26" font="SimplySportFont;17" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_l_btr" position="66,564" size="410,10" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_l_bar" position="266,564" size="210,10" backgroundColor="#001FC8FF" zPosition="6" />
+	<widget name="fx_r_big" position="1444,452" size="410,76" font="SimplySportFont;66" foregroundColor="#00B06BFF" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_r_bcap" position="1444,528" size="410,26" font="SimplySportFont;17" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="fx_r_btr" position="1444,564" size="410,10" backgroundColor="#001B2A55" zPosition="5" />
+	<widget name="fx_r_bar" position="1444,564" size="210,10" backgroundColor="#00B06BFF" zPosition="6" />
+	<widget name="fx_l_ttl" position="66,686" size="410,24" font="SimplySportFont;17" foregroundColor="#0079D8FF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_r_ttl" position="1444,686" size="410,24" font="SimplySportFont;17" foregroundColor="#00C79BFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_l_txt" position="66,714" size="410,136" font="SimplySportFont;21" foregroundColor="#00E4ECFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="top" zPosition="5" />
+	<widget name="fx_r_txt" position="1444,714" size="410,136" font="SimplySportFont;21" foregroundColor="#00E4ECFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="top" zPosition="5" />
+	<widget name="fx_comp_logo" position="60,874" size="72,72" alphatest="blend" scale="1" zPosition="5" />
+	<widget name="fx_comp_cap" position="146,866" size="336,24" font="SimplySportFont;16" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_comp" position="146,888" size="336,34" font="SimplySportFont;24" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_comp_sub" position="146,922" size="336,28" font="SimplySportFont;18" foregroundColor="#0079D8FF" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_ven_cap" position="1438,866" size="96,30" font="SimplySportFont;16" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_ven" position="1536,866" size="320,30" font="SimplySportFont;21" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_tv_cap" position="1438,896" size="96,30" font="SimplySportFont;16" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_tv" position="1536,896" size="320,30" font="SimplySportFont;21" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+	<widget name="fx_when_cap" position="1438,926" size="96,30" font="SimplySportFont;16" foregroundColor="#008A97BD" backgroundColor="#000A1230" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="fx_when" position="1536,926" size="320,30" font="SimplySportFont;21" foregroundColor="#00FFFFFF" backgroundColor="#000A1230" transparent="1" halign="right" valign="center" zPosition="5" />
+
+	<!-- footer: what the plugin is doing, the keys, the hints -->
+	<widget name="screen_info" position="60,995" size="1800,22" font="SimplySportFont;16" foregroundColor="#0079D8FF" backgroundColor="#00060A1C" transparent="1" halign="center" valign="center" zPosition="5" />
+	<widget name="key_red" position="96,1018" size="292,34" font="SimplySportFont;22" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_green" position="466,1018" size="292,34" font="SimplySportFont;22" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_yellow" position="836,1018" size="292,34" font="SimplySportFont;22" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_blue" position="1206,1018" size="292,34" font="SimplySportFont;22" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_epg" position="1576,1018" size="304,34" font="SimplySportFont;22" foregroundColor="#00FFFFFF" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_menu" position="60,1054" size="1180,20" font="SimplySportFont;15" foregroundColor="#006F7DA6" backgroundColor="#00060A1C" transparent="1" halign="left" valign="center" zPosition="5" />
+	<widget name="key_ch" position="1240,1054" size="640,20" font="SimplySportFont;15" foregroundColor="#006F7DA6" backgroundColor="#00060A1C" transparent="1" halign="right" valign="center" zPosition="5" />
+
+	<!-- the match list of the other themes: hidden, it keeps the selection for every key -->
+	<widget name="list" position="0,128" size="1072,816" scrollbarMode="showNever" transparent="1" zPosition="0" />
+</screen>

@@ -793,7 +793,7 @@ FIREBASE_URL = "https://simplysports-votes-default-rtdb.europe-west1.firebasedat
 # this version (it rejects writes from older ones). See FIREBASE_SETUP.md.
 FIREBASE_WEB_API_KEY = "AIzaSyDTo90doEeXZvHcyB2w71cAKo92Eiq7HZs"   # project simplysports-votes
 FIREBASE_AUTH_FILE = "/etc/enigma2/simplysports_auth.json"
-VERSION = "7.6"
+VERSION = "7.7"
 
 # ==============================================================================
 # UNIVERSAL SKIN RESOLUTION SCALER (720p, 1080p, 1440p, 4K/2160p)
@@ -3408,7 +3408,14 @@ except ImportError:
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-CURRENT_VERSION = "7.6"
+CURRENT_VERSION = "7.7"
+# v7.7: YouTube highlights play again. YouTube cut off the Android client in December 2026 and is removing the old
+#       360p file (format 18). The plugin now asks YouTube itself for the HLS stream (visionOS client: no JavaScript,
+#       no yt-dlp needed), yt-dlp in its own process is the second way. The player sends a browser User-Agent, because
+#       YouTube answers the receiver's own one (HbbTV) with 403. Original commentary instead of a dubbed track.
+# v7.7: Fantasy theme - the main screen as a football globe: every match is a panel of the ball, LEFT/RIGHT roll it
+#       to the next match, UP/DOWN to the next group or league (Settings > Change Interface Theme > Fantasy;
+#       Settings > Fantasy Theme Style: ball motion and finish). Lives in themes/fantasy; the other themes are unchanged.
 # v7.6: World Cup theme redesigned - "broadcast split" home screen (match list + MATCH FOCUS panel with
 #       win probability / possession, form, venue, TV, goals; filter chips; slanted key tabs), the default
 #       theme's features there too (Match Highlighter, form, Fans Zone / Global halves), new match centre,
@@ -3673,6 +3680,331 @@ try:
     from . import isl_league as _isl
 except Exception:
     _isl = None
+
+# ==============================================================================
+# IRAQI LEAGUES, SECOND SOURCE (v7.7)
+# iraqstarsleague.com moved to isl.iq in December 2026. When the official site does not answer, the Iraq Stars
+# League comes from FilGoal (championship 1683, like the second source of the Egyptian league): matches by day,
+# table, clubs, results. isl_league.py stays as it is; its functions are wrapped here.
+# ==============================================================================
+_ISL_SITE = "https://isl.iq"
+_ISL_FG = "https://www.filgoal.com"
+_ISL_FG_LEAGUE = u"دوري-نجوم-العراق"
+_ISL_FG_FIRST_ID = 100000                 # FilGoal's match ids have six digits, the official ones up to four
+_ISL_CLUBS = {                            # FilGoal id: (its Arabic name, English name)
+    "13665": (u"الكرمة", "Al-Karma"), "290": (u"الزوراء", "Al-Zawraa"), "1226": (u"النفط", "Al-Naft"),
+    "1228": (u"دهوك", "Duhok"), "12887": (u"نوروز", "Newroz"), "14466": (u"الجولان", "Al-Jolan"),
+    "1218": (u"الشرطة", "Al-Shorta"), "692": (u"أربيل", "Erbil"), "1224": (u"الميناء", "Al-Minaa"),
+    "14465": (u"غاز الشمال", "Ghaz Al-Shamal"), "1223": (u"الموصل", "Al-Mosul"), "268": (u"الطلبة", "Al-Talaba"),
+    "877": (u"القوة الجوية", "Al-Quwa Al-Jawiya"), "1221": (u"الكهرباء", "Al-Kahrabaa"), "1229": (u"ديالى", "Diyala"),
+    "1230": (u"زاخو", "Zakho"), "14123": (u"الغراف", "Al-Gharraf"), "1220": (u"الكرخ", "Al-Karkh"),
+    "1234": (u"نفط ميسان", "Naft Maysan"), "1232": (u"كربلاء", "Karbala"),
+}
+_isl_down = {"until": 0, "why": ""}       # the official site is asked again after ten minutes
+
+
+def _isl_cairo_ts(day, month, year, hour, minute):
+    """UTC timestamp of a time on FilGoal's pages (Cairo: UTC+2, in summer time UTC+3)."""
+    import calendar
+    utc = calendar.timegm((year, month, day, hour, minute, 0))
+    start = max(d for d in range(24, 31) if datetime.date(year, 4, d).weekday() == 4)      # last Friday of April
+    end = max(d for d in range(25, 32) if datetime.date(year, 10, d).weekday() == 3)       # last Thursday of October
+    summer = datetime.date(year, 4, start) <= datetime.date(year, month, day) <= datetime.date(year, 10, end)
+    return utc - (3 if summer else 2) * 3600
+
+
+def _isl_plain(html):
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html)
+    return re.sub(r"\s+", " ", _isl._unescape(re.sub(r"(?s)<[^>]+>", " | ", text)))
+
+
+def _isl_fg_club(name):
+    plain = re.sub(r"[\s\-]+", " ", name or u"").strip()
+    return next((fid for fid, names in _ISL_CLUBS.items() if names[0] == plain), "")
+
+
+def _isl_fg_state(word, status_id=0):
+    """'scheduled', 'finished', 'postponed', or the running part of a match; '' when the page doesn't say."""
+    for words, state in (((u"انتهت",), "finished"), ((u"تأجل", u"مؤجل"), "postponed"), ((u"ألغيت", u"ملغ"), "cancelled"),
+                         ((u"استراحة",), "half_time"), ((u"ترجيح",), "penalties"), ((u"إضافي",), "extra"),
+                         ((u"الثاني",), "second_half"), ((u"الأول", u"الاول"), "first_half"),
+                         ((u"مباشر", u"جارية"), "live"), ((u"لم تبدأ", u"بعد قليل"), "scheduled")):
+        if any(w in (word or u"") for w in words):
+            return state
+    return {1: "scheduled", 2: "scheduled", 3: "first_half", 4: "half_time", 5: "second_half", 6: "extra", 7: "extra",
+            8: "penalties", 9: "finished"}.get(status_id, "")
+
+
+def _isl_fg_json(html):
+    """{match id: its fields} from the data in the page's script, {} when it isn't there."""
+    found = {}
+    m = re.search(r"var viewModelData = (\[.*?\]);", html, re.S)
+    try:
+        for group in json.loads(m.group(1)) if m else []:
+            for match in group.get("Matches") or []:
+                if u"نجوم العراق" in u"%s" % (match.get("ChampionshipName") or u""):
+                    found[str(match.get("Id"))] = match
+    except (ValueError, AttributeError, TypeError) as e:
+        log_dbg("[ISL] FilGoal data: {}".format(e))
+    return found
+
+
+def _isl_fg_rows(html):
+    """The Iraqi matches of one FilGoal page, as rows of isl_league.py. Teams and league are in each match's
+    address (/matches/380852/مباراة-الكهرباء-الموصل-في-دوري-نجوم-العراق), the rest stands next to it."""
+    try:
+        from urllib.parse import unquote
+    except ImportError:
+        from urllib import unquote
+    links = [(m.start(), m.end(), m.group(1), unquote(_isl._unescape(m.group(2))))
+             for m in re.finditer(r'/matches/(\d{5,})/([^"\'\s<>]+)', html)]
+    data, spans, slugs = _isl_fg_json(html), {}, {}
+    for i, (start, end, mid, slug) in enumerate(links):
+        if _ISL_FG_LEAGUE not in slug:
+            continue
+        after = next((s for s, _e, other, _s in links[i + 1:] if other != mid), len(html))
+        before = next((e for _s, e, other, _x in reversed(links[:i]) if other != mid), 0)
+        spans.setdefault(mid, []).append((html[end:after], html[before:start]))
+        slugs[mid] = slug
+    rows, understood = [], bool(data)
+    for mid in sorted(set(slugs) | set(data)):
+        home = away = u""
+        info = data.get(mid) or {}
+        if mid in slugs:
+            pair = slugs[mid].split(u"-في-" + _ISL_FG_LEAGUE)[0].replace(u"مباراة-", u"", 1).split(u"-")
+            for cut in range(1, len(pair)):
+                a, b = _isl_fg_club(u" ".join(pair[:cut])), _isl_fg_club(u" ".join(pair[cut:]))
+                if a and b:
+                    home, away = a, b
+        home = home or str(info.get("HomeTeamId") or "")
+        away = away or str(info.get("AwayTeamId") or "")
+        if home not in _ISL_CLUBS or away not in _ISL_CLUBS:
+            log_dbg("[ISL] FilGoal: unknown club in match {}".format(mid))
+            continue
+        row = {"id": mid, "ts": None, "state": "", "hs": None, "as": None, "min": None}
+        names = _ISL_CLUBS[home][0], _ISL_CLUBS[away][0]
+        for following, ahead in spans.get(mid, []):
+            # the details stand after the link or before it: only the side that names both clubs belongs to this match
+            text = _isl_plain(following[:6000])
+            i = text.find(names[0])
+            j = text.find(names[1], i + 1) if i >= 0 else -1
+            text = text[:j + 200] if 0 <= i < j < i + 300 else u""
+            if not text:
+                other = _isl_plain(ahead[-6000:])
+                j = other.rfind(names[1])
+                i = other.rfind(names[0], 0, j) if j > 0 else -1
+                text = other[max(i - 80, 0):] if 0 <= i < j < i + 300 else u""
+            if not text:
+                continue
+            when = re.search(r"(\d{1,2})-(\d{1,2})-(\d{4})\D{1,20}?(\d{1,2}):(\d{2})", text)
+            state = _isl_fg_state(text)
+            understood = understood or bool(state)             # results in the list on top have no date: other days' matches
+            if when and not row["ts"]:
+                d, mo, y, h, mi = (int(x) for x in when.groups())
+                row["ts"] = _isl_cairo_ts(d, mo, y, h, mi)
+            if state and not row["state"]:
+                row["state"] = state
+                goals = re.findall(r"(?<![\d:\-])(\d{1,2})(?![\d:'\u2019])(?!-\d)", text[text.find(names[0]):])
+                if state != "scheduled" and len(goals) >= 2:
+                    row["hs"], row["as"] = goals[0], goals[1]
+        if info:                                              # the page's own data is exact: it wins
+            now = info.get("CurrentMatchStatus") or {}
+            row["state"] = _isl_fg_state(now.get("MatchStatusName") or info.get("StatusDescription"),
+                                         now.get("MatchStatusId") or now.get("Status") or 0) or row["state"]
+            if info.get("HomeScore") is not None and info.get("AwayScore") is not None:
+                row["hs"], row["as"] = str(info["HomeScore"]), str(info["AwayScore"])
+            passed = now.get("TimeElapsed") or {}
+            row["min"] = passed.get("Minutes") if isinstance(passed, dict) else None
+            stamp = u"%s" % (info.get("Date") or u"")
+            epoch = re.search(r"\((\d{12,13})", stamp)
+            iso = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", stamp)
+            if not row["ts"] and epoch:
+                row["ts"] = int(epoch.group(1)) // 1000
+            elif not row["ts"] and iso:
+                import calendar
+                row["ts"] = calendar.timegm(tuple(int(x) for x in iso.groups()) + (0,))
+        if not row["ts"]:
+            continue
+        row.update(home=home, away=away)
+        rows.append(row)
+    if slugs and not rows and not understood:
+        raise IOError("FilGoal: page not understood")
+    return rows
+
+
+def _isl_fg_event(row, league_name, sentinel, lang):
+    """An event of isl_league.py from a FilGoal row. A favourite club keeps the id it was saved with."""
+    def plain(name):
+        return re.sub(r"[\W_]+", "", _ascii_fold(u"%s" % (name or u"")).lower())
+
+    wanted = {}
+    for fav in getattr(global_sports_monitor, "favorite_teams", None) or []:
+        if str(fav.get("league_slug") or "").startswith("isl."):
+            for name in (fav.get("team_name"), fav.get("short_name")):
+                wanted[plain(name)] = str(fav.get("team_id"))
+    state = row["state"] or "scheduled"
+    if state == "scheduled" and time.time() > row["ts"] + 3 * 3600 and row["hs"] is not None:
+        state = "finished"
+    over = state in ("scheduled", "finished", "postponed", "cancelled")
+    side = 1 if lang != "ar" else 0
+    source = {"id": row["id"], "status": state if over else "live", "clock": "", "ts": row["ts"], "sub": "", "date": "",
+              "href": _ISL_FG + "/matches/" + row["id"], "home": _ISL_CLUBS[row["home"]][side],
+              "away": _ISL_CLUBS[row["away"]][side], "home_score": row["hs"], "away_score": row["as"],
+              "home_logo": "https://semedia.filgoal.com/Photos/Team/Medium/%s.png" % row["home"],
+              "away_logo": "https://semedia.filgoal.com/Photos/Team/Medium/%s.png" % row["away"]}
+    live = None
+    if not over:
+        minute = row["min"]
+        clock = state if state in ("half_time", "penalties") or minute else ""
+        live = {"status": "live", "clock_status": clock, "home_score": row["hs"] or "0", "away_score": row["as"] or "0",
+                "clock_elapsed_seconds": max(int(minute) - 1, 0) * 60 if minute else 0, "commentary_html": ""}
+    event = _isl.row_to_event(source, "isl.1", league_name, sentinel, live)
+    for team in event["competitions"][0]["competitors"]:
+        fid = row[team["homeAway"]]
+        tid = next((wanted[plain(n)] for n in _ISL_CLUBS[fid] if plain(n) in wanted), "isl-fg" + fid)
+        team["id"] = team["team"]["id"] = tid
+    return event
+
+
+def _isl_fg_days(days):
+    """Rows of several days, fetched side by side. Raises when the first (most wanted) day can't be read."""
+    pages, errors = {}, {}
+
+    def load(day):
+        try:
+            near = abs((day - datetime.date.today()).days) == 0
+            pages[day] = _isl._get("%s/matches/?date=%s" % (_ISL_FG, day.isoformat()), "ar", 40 if near else 900,
+                                   lambda url, lang: _isl_official["fetch_text"](url, lang))
+        except Exception as e:
+            errors[day] = e
+
+    jobs = [threading.Thread(target=load, args=(d,)) for d in days]
+    for job in jobs:
+        job.daemon = True
+        job.start()
+    for job in jobs:
+        job.join(20)
+    if days[0] not in pages:
+        raise errors.get(days[0]) or IOError("FilGoal: timeout")
+    rows = {}
+    for day in days:
+        for row in _isl_fg_rows(pages.get(day, "")):
+            rows.setdefault(row["id"], row)
+    return sorted(rows.values(), key=lambda r: (r["ts"], r["id"]))
+
+
+def _isl_fg_day(row):
+    return datetime.datetime.fromtimestamp(row["ts"]).date()
+
+
+def _isl_try(call, backup, slug):
+    """The official site, or FilGoal while that one doesn't answer (it only has the Iraq Stars League)."""
+    if time.time() >= _isl_down["until"]:
+        try:
+            return call()
+        except Exception as e:
+            _isl_down.update(until=time.time() + 600, why=str(e)[:60])
+            log_dbg("[ISL] official site: {}".format(e))
+    if slug != "isl.1":
+        raise IOError("isl.iq: " + (_isl_down["why"] or "no answer"))
+    return backup()
+
+
+def _isl_scoreboard(slug, league_name, sentinel, target_date=None, whole_round=True, lang="en", **kw):
+    def backup():
+        day = target_date or datetime.date.today()
+        step = datetime.timedelta(days=1)
+        rows = _isl_fg_days([day] + ([day + step, day - step, day + 2 * step, day - 2 * step] if whole_round else []))
+        if not whole_round:
+            rows = [r for r in rows if _isl_fg_day(r) == day]
+        for r in rows:
+            _isl._kickoff(r)                                # remembered for the result of predictions
+        _isl._save_kickoffs()
+        return {"leagues": [{"id": slug, "uid": "s:600~l:" + slug, "name": league_name, "abbreviation": league_name,
+                             "slug": slug, "logos": [{"href": _isl.LEAGUES[slug]["logo"]}]}],
+                "events": [_isl_fg_event(r, league_name, sentinel, lang) for r in rows]}
+    def official():
+        data = _isl_official["scoreboard"](slug, league_name, sentinel, target_date=target_date,
+                                           whole_round=whole_round, lang=lang, **kw)
+        if not data["events"]:                              # a free day, or a page that is built differently now?
+            page = _isl._get(_isl.matches_url(_isl.league_id(slug), lang=lang), lang, 40, _isl_official["fetch_text"])
+            if not _isl.parse_matches_page(page)[0]:
+                raise IOError("page not understood")
+        return data
+    return _isl_try(official, backup, slug)
+
+
+def _isl_standings(slug, lang="en", fetcher=None):
+    def official():
+        rows = _isl_official["standings"](slug, lang, fetcher)
+        if not rows:
+            raise IOError("no table")
+        return rows
+
+    def backup():
+        """Columns: played, home, away, won, lost, drawn, for, against, points. A row that doesn't add up is dropped."""
+        html = _isl._get(_ISL_FG + "/championships/1683", "ar", 300, _isl_official["fetch_text"])
+        links = [(m.end(), m.group(1)) for m in re.finditer(r"/teams/(\d+)", html)]
+        rows, seen = [], set()
+        for i, (at, fid) in enumerate(links):
+            if fid not in _ISL_CLUBS or fid in seen:
+                continue
+            upto = next((s for s, other in links[i + 1:] if other != fid), len(html))
+            n = [int(x) for x in re.findall(r"(?<![\w\-:/])\d{1,3}(?![\w\-:/])", _isl_plain("<" + html[at:upto][:4000]))]
+            for k in range(0, max(len(n) - 8, 0)):
+                p, h, a, w, l, d, gf, ga, pts = n[k:k + 9]
+                if p and p == h + a == w + l + d and pts <= 3 * w + d and pts >= 3 * w + d - 12:
+                    seen.add(fid)
+                    rows.append({"pos": str(len(rows) + 1), "team": _ISL_CLUBS[fid][0 if lang == "ar" else 1],
+                                 "logo": "https://semedia.filgoal.com/Photos/Team/Medium/%s.png" % fid,
+                                 "team_id": "isl-fg" + fid, "p": str(p), "w": str(w), "d": str(d), "l": str(l),
+                                 "gf": str(gf), "ga": str(ga), "gd": "%+d" % (gf - ga) if gf != ga else "0",
+                                 "pts": str(pts), "note": ""})
+                    break
+        if len(rows) < 10:
+            raise IOError("FilGoal: no table")
+        return rows
+    return _isl_try(official, backup, slug)
+
+
+def _isl_teams(slug, lang="en", fetcher=None):
+    def official():
+        found = _isl_official["teams"](slug, lang, fetcher)
+        if not found:
+            raise IOError("no clubs")
+        return found
+    return _isl_try(official, lambda: sorted([
+        {"id": "isl-fg" + fid, "name": n[0 if lang == "ar" else 1], "short": n[0 if lang == "ar" else 1],
+         "logo_url": "https://semedia.filgoal.com/Photos/Team/Medium/%s.png" % fid} for fid, n in _ISL_CLUBS.items()],
+        key=lambda c: c["name"]), slug)
+
+
+def _isl_fixtures(slug, tid, lang="en", fetcher=None):
+    def backup():
+        today = datetime.date.today()
+        rows = _isl_fg_days([today] + [today + datetime.timedelta(days=n) for n in (1, 2)])
+        events = [_isl_fg_event(r, _isl.LEAGUES[slug]["name"], "isl://sports/soccer/%s/scoreboard" % slug, lang) for r in rows]
+        return [e for e in events if str(tid) in [c["id"] for c in e["competitions"][0]["competitors"]]]
+    return _isl_try(lambda: _isl_official["team_fixtures"](slug, tid, lang, fetcher), backup, slug)
+
+
+def _isl_result(eid, fetcher=None):
+    m = re.match(r"isl1-(\d+)$", str(eid))
+    if not m or int(m.group(1)) < _ISL_FG_FIRST_ID:
+        return _isl_official["result_event"](eid, fetcher)
+    kickoff = _isl._kickoff({"id": m.group(1)})              # remembered when the match was shown
+    day = datetime.datetime.fromtimestamp(kickoff).date() if kickoff else datetime.date.today()
+    row = next((r for r in _isl_fg_days([day]) if r["id"] == m.group(1)), None)
+    return _isl_fg_event(row, _isl.LEAGUES["isl.1"]["name"], _isl.SCHEME, "en") if row else None
+
+
+if _isl is not None:
+    _isl_official = dict((name, getattr(_isl, name)) for name in
+                         ("scoreboard", "standings", "teams", "team_fixtures", "result_event", "fetch_text"))
+    _isl.SITE = _ISL_SITE
+    _isl.scoreboard, _isl.standings, _isl.teams = _isl_scoreboard, _isl_standings, _isl_teams
+    _isl.team_fixtures, _isl.result_event = _isl_fixtures, _isl_result
+
 
 BC_TP_URL = GITHUB_BASE_URL + "channels/channels_tp.json"
 BC_COMM_URL = GITHUB_BASE_URL + "channels/commentators.json"
@@ -5881,6 +6213,8 @@ def is_system_screen_active(session):
             # Main screens
             "SimpleSportsScreen",
             "AllSoccerMatchesScreen",
+            "FantasyGlobeScreen",
+            "FantasyGlobeAllScreen",
             "GameInfoScreen",
             "TeamStandingScreen",
             "TeamRostersScreen",
@@ -10321,6 +10655,7 @@ class SportsMonitor:
         self.main_bg_color = "default"
         self.arena_view_preference = "heading_only"
         self.highlighter_mode = "glare"   # v7.5 Match Highlighter: glare / flash / off
+        self.theme_options = {}           # v7.7 settings of the add-on themes: {theme: {setting: value}}
         self.wc_accent = "gold"; self.wc_shape = "cut"; self.wc_size = "large"; self.wc_backdrop = "photo"   # v7.6 Stadium style
 
         self.logo_path_cache = {}
@@ -10877,6 +11212,9 @@ class SportsMonitor:
                     for _k, _d in (("accent", "gold"), ("shape", "cut"), ("size", "large"), ("backdrop", "photo")):
                         setattr(self, "wc_" + _k, str(data.get("wc_" + _k, _d)))
 
+                    # v7.7 settings of the add-on themes
+                    self.theme_options = data.get("theme_options") if isinstance(data.get("theme_options"), dict) else {}
+
                     # Arena View Preference
                     self.arena_view_preference = data.get("arena_view_preference", "heading_only")
 
@@ -10932,7 +11270,7 @@ class SportsMonitor:
     def defaults(self):
         self.filter_mode = 2; self.theme_mode = "default"; self.transparency = "59"
         self.main_bg_color = "default"
-        self.highlighter_mode = "glare"
+        self.highlighter_mode = "glare"; self.theme_options = {}
         self.wc_accent = "gold"; self.wc_shape = "cut"; self.wc_size = "large"; self.wc_backdrop = "photo"
         self.discovery_mode = 0; self.reminders = []; self.menu_section = "all"
         self.show_in_menu = True; self.minibar_color_mode = "default"; self.minibar_1_style = "default"
@@ -10996,6 +11334,7 @@ class SportsMonitor:
             "theme_mode": self.theme_mode, "transparency": self.transparency,
             "main_bg_color": getattr(self, "main_bg_color", "default"),
             "highlighter_mode": getattr(self, "highlighter_mode", "glare"),
+            "theme_options": getattr(self, "theme_options", {}),
             "wc_accent": getattr(self, "wc_accent", "gold"), "wc_shape": getattr(self, "wc_shape", "cut"),
             "wc_size": getattr(self, "wc_size", "large"), "wc_backdrop": getattr(self, "wc_backdrop", "photo"),
             "discovery_mode": self.discovery_mode, "active": self.active,
@@ -14953,6 +15292,7 @@ class SportsMonitor:
                 reactor.callFromThread(self._on_isl_data, body, league_name, url, offset)
             except Exception as e:
                 log_dbg("[ISL] {} fetch error: {}".format(league_name, e))
+                self._isl_reason = str(e)[:60]
                 reactor.callFromThread(self._on_isl_error, url, offset)
 
         t = threading.Thread(target=_run)
@@ -14985,7 +15325,8 @@ class SportsMonitor:
         else:
             self.active_requests.discard(url)
             if not self.is_custom_mode:
-                self.status_message = "Iraqi league data temporarily unavailable."
+                self.status_message = u"{} ({})".format(_t("Iraqi league data temporarily unavailable."),
+                                                        getattr(self, "_isl_reason", "") or "?")
                 self._trigger_callbacks(True)
 
     def _resolve_isl_bet(self, eid, bet):
@@ -18164,6 +18505,190 @@ def get_best_streaming_service_type():
     return "4097"
 
 
+# ==============================================================================
+# YOUTUBE STREAMS (v7.7)
+# 1. the plugin's own request to YouTube's player API, a second or two, nothing to install
+# 2. yt-dlp in a separate process (does not block the GUI, its memory is free again afterwards)
+# YouTube changes its clients now and then: the versions below are those of yt-dlp 2026.12.12
+# (extractor/youtube/_base.py, INNERTUBE_CLIENTS).
+# ==============================================================================
+YT_BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                 "Version/26.0 Safari/605.1.15")
+YT_CLIENTS = [
+    # (X-YouTube-Client-Name, client context); both work without YouTube's JavaScript player
+    (101, {"clientName": "VISIONOS", "clientVersion": "1.02", "deviceMake": "Apple", "deviceModel": "RealityDevice17,1",
+           "userAgent": YT_BROWSER_UA, "osName": "visionOS", "osVersion": "26.5.23O471"}),
+    (28, {"clientName": "ANDROID_VR", "clientVersion": "1.65.10", "deviceMake": "Oculus", "deviceModel": "Quest 3",
+          "androidSdkVersion": 32, "osName": "Android", "osVersion": "12L",
+          "userAgent": "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; "
+                       "eureka-user Build/SQ3A.220605.009.A1) gzip"}),
+]
+_YT_VISITOR = {"id": "", "time": 0}
+
+# Runs outside enigma2: python3 -c <this> <video id>. Prints one JSON line.
+_YT_DLP_SCRIPT = r"""
+import json, os, sys
+try:
+    os.nice(10)
+except Exception:
+    pass
+for p in ("/usr/bin/yt-dlp", "/usr/local/bin/yt-dlp"):
+    if os.path.exists(p):
+        sys.path.append(p)                     # the stand-alone yt-dlp is a zip that Python can import from
+try:
+    from yt_dlp import YoutubeDL
+except Exception:
+    print(json.dumps({"missing": True}))
+    sys.exit(0)
+error = ""
+for client in ("visionos", "android_vr", ""):
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "cachedir": False, "socket_timeout": 10,
+            "nocheckcertificate": True}
+    if client:                                 # "" = yt-dlp's own choice, may use the slow JavaScript solver
+        opts["extractor_args"] = {"youtube": {"player_client": [client]}}
+        opts["js_runtimes"] = {}
+    try:
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info("https://www.youtube.com/watch?v=" + sys.argv[1], download=False, process=False) or {}
+    except BaseException as e:
+        error = str(e) or error
+        continue
+    hls, muxed = "", []
+    for f in info.get("formats") or []:
+        if "hls" in (f.get("manifest_url") or "") and not hls:
+            hls = f["manifest_url"]
+        elif f.get("url") and "m3u8" not in (f.get("protocol") or "") and \
+                f.get("vcodec") not in (None, "none") and f.get("acodec") not in (None, "none"):
+            muxed.append((f.get("height") or 0, f["url"]))
+    if hls or muxed:
+        print(json.dumps({"hls": hls, "muxed": muxed, "desc": info.get("description") or ""}))
+        sys.exit(0)
+print(json.dumps({"error": error[:300]}))
+"""
+
+
+def _yt_post(endpoint, body, client_no, client, visitor=""):
+    try:
+        import urllib.request as _req
+    except ImportError:
+        import urllib2 as _req
+    import ssl
+    ctx = ssl._create_unverified_context() if hasattr(ssl, "_create_unverified_context") else None
+    data = dict(body, context={"client": dict(client, hl="en")})
+    headers = {"Content-Type": "application/json", "Origin": "https://www.youtube.com",
+               "User-Agent": client.get("userAgent", YT_BROWSER_UA), "Cookie": "SOCS=CAI",
+               "X-YouTube-Client-Name": str(client_no), "X-YouTube-Client-Version": client["clientVersion"]}
+    if visitor:
+        headers["X-Goog-Visitor-Id"] = visitor
+    req = _req.Request("https://www.youtube.com/youtubei/v1/%s?prettyPrint=false" % endpoint,
+                       data=json.dumps(data).encode("utf-8"), headers=headers)
+    resp = _req.urlopen(req, context=ctx, timeout=8)
+    try:
+        return json.loads(resp.read().decode("utf-8", "ignore"))
+    finally:
+        resp.close()
+
+
+def _yt_visitor_id():
+    """YouTube refuses the visionOS client without a visitor id. Kept for three hours."""
+    if not _YT_VISITOR["id"] or time.time() - _YT_VISITOR["time"] > 3 * 3600:
+        try:
+            answer = _yt_post("visitor_id", {}, 1, {"clientName": "WEB", "clientVersion": "2.20260708.00.00"})
+            _YT_VISITOR.update(id=(answer.get("responseContext") or {}).get("visitorData") or "", time=time.time())
+        except Exception as e:
+            log_diag("[YT] visitor id: {}".format(e))
+    return _YT_VISITOR["id"]
+
+
+def _yt_direct(vid_id):
+    """{hls, muxed, desc} from YouTube itself, or {reason: why not}."""
+    reason = ""
+    for number, client in YT_CLIENTS:
+        visitor = _yt_visitor_id()
+        for attempt in (1, 2):
+            try:
+                answer = _yt_post("player", {
+                    "videoId": vid_id, "contentCheckOk": True, "racyCheckOk": True,
+                    "playbackContext": {"contentPlaybackContext": {"html5Preference": "HTML5_PREF_WANTS"}},
+                }, number, client, visitor)
+            except Exception as e:
+                log_diag("[YT] {} {}: {}".format(client["clientName"], vid_id, e))
+                break
+            state = answer.get("playabilityStatus") or {}
+            details = answer.get("videoDetails") or {}
+            streams = answer.get("streamingData") or {}
+            muxed = [(f.get("height") or 0, f["url"]) for f in streams.get("formats") or [] if f.get("url")]
+            log_diag("[YT] {} {}: {} hls={} files={} {}".format(
+                client["clientName"], vid_id, state.get("status"), bool(streams.get("hlsManifestUrl")), len(muxed),
+                state.get("reason") or ""))
+            if details.get("videoId", vid_id) == vid_id and (streams.get("hlsManifestUrl") or muxed):
+                return {"hls": streams.get("hlsManifestUrl") or "", "muxed": muxed,
+                        "desc": details.get("shortDescription") or ""}
+            reason = reason or state.get("reason") or ""
+            fresh = (answer.get("responseContext") or {}).get("visitorData") or ""
+            if attempt == 1 and state.get("status") == "LOGIN_REQUIRED" and fresh and fresh != visitor:
+                visitor = fresh                          # the refusal brings a valid id: once more with it
+                _YT_VISITOR.update(id=fresh, time=time.time())
+                continue
+            break
+    return {"reason": reason}
+
+
+def _yt_dlp(vid_id):
+    """The same from yt-dlp, in a process of its own; {missing: True} when it isn't installed."""
+    import subprocess
+    python = next((p for p in ("/usr/bin/python3", "/usr/bin/python") if os.path.exists(p)), "python3")
+    p = subprocess.Popen([python, "-c", _YT_DLP_SCRIPT, vid_id], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    killer = threading.Timer(75, p.kill)                 # a hanging solver must not stay behind
+    killer.daemon = True
+    killer.start()
+    try:
+        out = p.communicate()[0].decode("utf-8", "ignore").strip()
+    finally:
+        killer.cancel()
+    answer = json.loads(out.splitlines()[-1]) if out else {"error": "yt-dlp stopped"}
+    log_diag("[YT] yt-dlp {}: hls={} files={} {}".format(
+        vid_id, bool(answer.get("hls")), len(answer.get("muxed") or []), answer.get("error") or answer.get("missing") or ""))
+    return answer
+
+
+def ss_yt_resolve(vid_id, target_res="auto", deep=True):
+    """{url, headers, desc, reason, missing}. deep=False: only the quick way (preparing the selected video)."""
+    found = _yt_direct(vid_id)
+    result = {"url": "", "headers": {"User-Agent": YT_BROWSER_UA}, "desc": found.get("desc", ""),
+              "reason": found.get("reason", ""), "missing": False}
+    ways = [found]
+    if deep and not (found.get("hls") or found.get("muxed")):
+        try:
+            found = _yt_dlp(vid_id)
+        except Exception as e:
+            log_diag("[YT] yt-dlp {}: {}".format(vid_id, e))
+            found = {}
+        result["missing"] = bool(found.get("missing"))
+        ways = [found]
+    for way in ways:
+        limit = int(target_res) if str(target_res).isdigit() else 1080
+        files = sorted(tuple(f) for f in way.get("muxed") or [])
+        if way.get("hls"):
+            result["url"] = MatchHighlightsScreen._filter_hls_manifest(None, way["hls"], vid_id, target_res=target_res)
+        elif files:
+            result["url"] = ([u for h, u in files if h <= limit] or [files[0][1]])[-1]
+        result["desc"] = way.get("desc") or result["desc"]
+    return result
+
+
+def ss_yt_failed(session, result, on_retry=None):
+    """Says why a video doesn't play. The offer to install yt-dlp only comes when that could help."""
+    reason = result.get("reason") or ""
+    blocked = reason and not re.search(r"sign in|bot|log in", reason, re.I)
+    if blocked:
+        head = u"\u064a\u0648\u062a\u064a\u0648\u0628 \u0644\u0627 \u064a\u0633\u0645\u062d \u0628\u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0627 \u0627\u0644\u0641\u064a\u062f\u064a\u0648:" if PLUGIN_LANGUAGE == "ar" else "YouTube does not let this video play:"
+        tail = u"\u062c\u0631\u0651\u0628 \u0641\u064a\u062f\u064a\u0648 \u0622\u062e\u0631 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629." if PLUGIN_LANGUAGE == "ar" else "Please try another video from the list."
+        session.open(MessageBox, u"{}\n\n{}\n\n{}".format(head, reason, tail), MessageBox.TYPE_INFO, timeout=10)
+    else:
+        prompt_install_video_libraries(session, on_finish=on_retry, reason="missing" if result.get("missing") else "fail")
+
+
 def is_ytdlp_installed():
     """Checks if yt-dlp or youtube-dl is installed as a Python module or executable binary."""
     try:
@@ -18221,7 +18746,8 @@ def install_video_libraries(session, on_finish=None):
         cmd = "apt-get update ; (apt-get install -y " + pkg + " || apt-get install -y yt-dlp || (" + py_installer + "))"
     else:
         fix_openbh_feed = "sed -i 's|openbh/6.0/cortexa15hf|openbh/6.0/vuzero4k/cortexa15hf|g' /etc/opkg/*.conf 2>/dev/null"
-        cmd = fix_openbh_feed + " ; (opkg install --force-overwrite " + pkg + " || (" + py_installer + "))"
+        cmd = (fix_openbh_feed + " ; opkg update ; (opkg install --force-overwrite " + pkg + " && opkg upgrade --force-overwrite " + pkg +
+               " || (" + py_installer + "))")
 
     title = (u"تثبيت وتحديث مكتبات الفيديو (yt-dlp)") if PLUGIN_LANGUAGE == "ar" else "Installing Video Libraries (yt-dlp)"
 
@@ -19614,160 +20140,15 @@ class GameInfoScreen(Screen):
         id_m = re.search(r'(?:embed/|v=|youtu\.be/)([a-zA-Z0-9_-]{11})', url)
         if id_m:
             yt_id = id_m.group(1)
-            if not is_ytdlp_installed():
-                prompt_install_video_libraries(self.session, reason="missing")
-                return
-
-            # Direct Stream Resolver Engine
             def _resolve_and_play():
-                target_url = "https://www.youtube.com/watch?v={}".format(yt_id)
-                direct_stream = None
-                log_dbg("[SimplySport] Resolving YouTube stream for {}".format(yt_id))
-
-                # 1. First: Try in-process Python module (fastest, no CLI process overhead)
-                for mod_name in ["yt_dlp", "youtube_dl"]:
-                    try:
-                        mod = __import__(mod_name)
-                        ydl_opts = {
-                            'quiet': True,
-                            'no_warnings': True,
-                            'skip_download': True,
-                            'format': '22/18/best[vcodec^=avc1][acodec!=none]/best[acodec!=none]',
-                            'extractor_args': {
-                                'youtube': {
-                                    'player_client': ['android']
-                                }
-                            }
-                        }
-                        with mod.YoutubeDL(ydl_opts) as ydl:
-                            info = ydl.extract_info(target_url, download=False)
-                            if info:
-                                formats = info.get('formats', [])
-
-                                # Step A: Look for known progressive itags: 22 (720p), 18 (360p)
-                                for target_itag in [22, 18, 37, 43]:
-                                    for fmt in formats:
-                                        itag = fmt.get('itag') or fmt.get('format_id')
-                                        u = fmt.get('url', '')
-                                        if not u or 'manifest.googlevideo.com' in u:
-                                            continue
-                                        try:
-                                            if int(itag) == target_itag:
-                                                direct_stream = u
-                                                break
-                                        except Exception:
-                                            if str(itag) == str(target_itag):
-                                                direct_stream = u
-                                                break
-                                    if direct_stream:
-                                        break
-
-                                # Step B: Look for any format with both audio and video
-                                if not direct_stream:
-                                    prog_list = []
-                                    for fmt in formats:
-                                        u = fmt.get('url', '')
-                                        if not u or 'manifest.googlevideo.com' in u:
-                                            continue
-                                        vc = fmt.get('vcodec', 'none')
-                                        ac = fmt.get('acodec', 'none')
-                                        if vc and vc != 'none' and ac and ac != 'none':
-                                            h = fmt.get('height') or 0
-                                            prog_list.append((h, u))
-                                    if prog_list:
-                                        prog_list.sort(key=lambda x: x[0], reverse=True)
-                                        direct_stream = prog_list[0][1]
-
-                                # Step C: Look for any direct /videoplayback stream
-                                if not direct_stream:
-                                    for fmt in reversed(formats):
-                                        u = fmt.get('url', '')
-                                        if u and 'videoplayback' in u and 'manifest.googlevideo.com' not in u:
-                                            direct_stream = u
-                                            break
-
-                                # Step D: info.get('url') if valid and not manifest
-                                if not direct_stream:
-                                    u = info.get('url', '')
-                                    if u and u.startswith("http") and 'manifest.googlevideo.com' not in u:
-                                        direct_stream = u
-
-                                if direct_stream:
-                                    break
-                    except Exception as e:
-                        log_dbg("[SimplySport] In-process {} failed: {}".format(mod_name, e))
-
-                # 2. Second: Try CLI tools on Enigma2
-                if not direct_stream:
-                    cli_candidates = [
-                        ["yt-dlp", "--extractor-args", "youtube:player_client=android,web", "-g", target_url],
-                        ["/usr/bin/yt-dlp", "--extractor-args", "youtube:player_client=android,web", "-g", target_url],
-                        ["yt-dlp", "-g", target_url],
-                        ["/usr/bin/yt-dlp", "-g", target_url],
-                        ["python3", "-m", "yt_dlp", "-g", target_url],
-                    ]
-                    for cmd in cli_candidates:
-                        try:
-                            import subprocess
-                            p = subprocess.Popen(
-                                cmd,
-                                stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE
-                            )
-                            out, err = p.communicate(timeout=25)
-                            if p.returncode == 0 and out.strip():
-                                lines = out.strip().decode('utf-8', errors='ignore').splitlines()
-                                for line in lines:
-                                    line = line.strip()
-                                    if line.startswith("http") and "manifest.googlevideo.com" not in line:
-                                        direct_stream = line
-                                        break
-                                if direct_stream:
-                                    break
-                        except Exception as e:
-                            log_dbg("[SimplySport] CLI {} error: {}".format(cmd[0], e))
-
-                # 3. Third: Try streamlink CLI
-                if not direct_stream:
-                    try:
-                        import subprocess
-                        p = subprocess.Popen(
-                            ["streamlink", "--stream-url", target_url, "best"],
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE
-                        )
-                        out, _ = p.communicate(timeout=15)
-                        if p.returncode == 0 and out.strip():
-                            lines = out.strip().decode('utf-8', errors='ignore').splitlines()
-                            if lines and lines[0].startswith("http"):
-                                direct_stream = lines[0].strip()
-                    except Exception as e:
-                        log_dbg("[SimplySport] streamlink error: {}".format(e))
-
-                from twisted.internet import reactor
-                if direct_stream:
-                    headers = {}
-                    if 'formats' in locals() and formats:
-                        for fmt in formats:
-                            if fmt.get('url') == direct_stream:
-                                headers = fmt.get('http_headers', {})
-                                break
-                    if not headers and 'info' in locals() and info:
-                        headers = info.get('http_headers', {})
-                    ua = headers.get('User-Agent') or "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-
-                    if "#" not in direct_stream:
-                        play_url = "{}#User-Agent={}".format(direct_stream, ua)
-                    else:
-                        play_url = "{}&User-Agent={}".format(direct_stream, ua)
-
-                    ref = "4097:0:1:0:0:0:0:0:0:0:{}:{}".format(play_url.replace(":", "%3a"), title)
+                res = ss_yt_resolve(yt_id, get_highlights_resolution())
+                if res["url"]:
+                    play_url = "{}#User-Agent={}".format(res["url"].replace("/hls_", "/relay_", 1), res["headers"]["User-Agent"])
+                    ref = "4097:0:1:0:0:0:0:0:0:0:{}:{}".format(play_url.replace(":", "%3a"), title.replace(":", " "))
                     log_dbg("[SimplySport] Launching direct stream playback: {}".format(ref[:80]))
                     reactor.callFromThread(self.session.open, SimplePlayer, eServiceReference(ref))
                 else:
-                    def _on_fail():
-                        prompt_install_video_libraries(self.session, reason="fail")
-                    reactor.callFromThread(_on_fail)
+                    reactor.callFromThread(ss_yt_failed, self.session, res)
 
             wait_msg = u"جاري استخراج وتشغيل الفيديو..." if PLUGIN_LANGUAGE == "ar" else "Resolving and loading video stream..."
             self.session.open(MessageBox, wait_msg, MessageBox.TYPE_INFO, timeout=2)
@@ -39955,6 +40336,7 @@ class SimpleSportsScreen(Screen):
             (_t("Notifications Test"), "notif_test"),
             (u"Language / \u0644\u063a\u0629: " + cur_lang_lbl, "change_language"),
         ]
+        menu_options[4:4] = [(_t(title + " Theme Style"), "addon_style:" + key) for key, title in ss_addon_themes()]
         self.session.openWithCallback(self.settings_menu_callback, ChoiceBox, title=_t("Settings & Tools"), list=menu_options)
 
     def settings_menu_callback(self, selection):
@@ -39968,6 +40350,7 @@ class SimpleSportsScreen(Screen):
             elif action == "transparency": self.open_transparency_selector()
             elif action == "highlighter": self.open_highlighter_selector()
             elif action == "wc_style": self.open_wc_style_menu()
+            elif action.startswith("addon_style:"): _addon_themes.get(action.split(":", 1)[1]).open_options(self)
             elif action == "toggle_menu":
                 self.monitor.show_in_menu = not self.monitor.show_in_menu
                 self.monitor.save_config()
@@ -40821,6 +41204,7 @@ class SimpleSportsScreen(Screen):
 
     def open_theme_selector(self):
         menu_list = [(_t("Default"), "default"), (_t("Stadium"), "ucl")]     # v7.6: the redesigned World Cup theme
+        menu_list += [(_t(title), key) for key, title in ss_addon_themes()]     # v7.7: Fantasy
         self.session.openWithCallback(self.theme_selected, ChoiceBox, title=_t("Select Theme"), list=menu_list)
 
     def theme_selected(self, selection):
@@ -44987,12 +45371,45 @@ class FantasyScoreScreen(Screen):
         self.session.open(LeaderboardScreen, FANTASY_CATEGORY)
 
 
+# ==============================================================================
+# ADD-ON THEMES (themes/ folder) - v7.7: "Fantasy", the football globe
+# Optional: without the folder the plugin offers Default and Stadium, exactly as before.
+# ==============================================================================
+try:
+    from . import themes as _addon_themes
+    _addon_themes.add_translations(TRANSLATIONS)
+except Exception as _themes_error:
+    log_dbg("[Themes] not available: {}".format(_themes_error))
+    _addon_themes = None
+
+
+def ss_addon_themes():
+    """[(key, title)] of the installed add-on themes."""
+    try:
+        return _addon_themes.installed() if _addon_themes else []
+    except Exception as e:
+        log_dbg("[Themes] {}".format(e))
+        return []
+
+
+def ss_main_screen():
+    """Main screen of the chosen theme. SimpleSportsScreen for Default and Stadium, and whenever
+    an add-on theme can't be used."""
+    try:
+        theme = _addon_themes.get(global_sports_monitor.theme_mode) if _addon_themes else None
+        if theme:
+            return theme.main_screen()
+    except Exception as e:
+        log_dbg("[Themes] {}".format(e))
+    return SimpleSportsScreen
+
+
 def main(session, **kwargs):
     # The callback handles the plugin restart.
     def launch_plugin(result=None):
         if result is True:
             # Only restart if explicitly requested (True)
-            session.openWithCallback(launch_plugin, SimpleSportsScreen)
+            session.openWithCallback(launch_plugin, ss_main_screen())
 
     def on_name_entered(name):
         if name and name.strip() and name.strip() != "Anonymous":
@@ -45003,7 +45420,7 @@ def main(session, **kwargs):
             # 2. Push registration to Firebase
             global_sports_monitor._register_install()
             # 3. Allow them into the plugin!
-            session.openWithCallback(launch_plugin, SimpleSportsScreen)
+            session.openWithCallback(launch_plugin, ss_main_screen())
         else:
             # FORCE REGISTRATION: They cancelled or entered blank.
             # Do nothing. They are bounced back to the Enigma2 menu.
@@ -45024,7 +45441,7 @@ def main(session, **kwargs):
             # Already registered! Update 'last_seen' silently in background
             global_sports_monitor._register_install()
             # Open plugin normally
-            session.openWithCallback(launch_plugin, SimpleSportsScreen)
+            session.openWithCallback(launch_plugin, ss_main_screen())
 
     # New install: five quick setup steps first (shown once), then the usual gateway
     if not getattr(global_sports_monitor, "setup_done", True):
@@ -49511,6 +49928,78 @@ _HLS_SERVER = None
 _HLS_SERVER_PORT = None
 _HLS_MANIFEST_CACHE = {}
 
+def _hls_relay_text(text, base=""):
+    """The playlist with every address led through the local server."""
+    import base64
+    try:
+        from urllib.parse import urljoin
+    except ImportError:
+        from urlparse import urljoin
+
+    def local(address):
+        full = urljoin(base, address)
+        kind = "m3u8" if ".m3u8" in full.split("?")[0] or "/playlist/" in full else "ts"
+        return "http://127.0.0.1:{}/u/{}.{}".format(
+            _HLS_SERVER_PORT, base64.urlsafe_b64encode(full.encode("utf-8")).decode("ascii"), kind)
+
+    out = []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            line = re.sub(r'URI="([^"]+)"', lambda m: 'URI="{}"'.format(local(m.group(1))), line)
+        elif line.strip():
+            line = local(line.strip())
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def _hls_relay(handler, token):
+    """Passes one playlist or segment from YouTube on to the player."""
+    import base64
+    try:
+        import urllib.request as _req
+        from urllib.error import HTTPError
+        from urllib.parse import urlparse
+    except ImportError:
+        import urllib2 as _req
+        from urllib2 import HTTPError
+        from urlparse import urlparse
+    address = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+    host = urlparse(address).hostname or ""
+    if not host.endswith((".googlevideo.com", ".youtube.com")):          # for YouTube only
+        handler.send_error(403)
+        return
+    headers = {"User-Agent": YT_BROWSER_UA}
+    if handler.headers.get("Range"):
+        headers["Range"] = handler.headers.get("Range")
+    ctx = ssl._create_unverified_context() if hasattr(ssl, "_create_unverified_context") else None
+    try:
+        resp = _req.urlopen(_req.Request(address, headers=headers), context=ctx, timeout=15)
+    except HTTPError as e:
+        log_diag("[YT] relay: {} for {}".format(e.code, address[:110]))
+        handler.send_error(e.code)
+        return
+    try:
+        first = resp.read(32768)
+        if first.startswith(b"#EXTM3U"):
+            text = _hls_relay_text((first + resp.read()).decode("utf-8", "ignore"), address).encode("utf-8")
+            handler.send_response(200)
+            handler.send_header("Content-Type", "application/vnd.apple.mpegurl")
+            handler.send_header("Content-Length", str(len(text)))
+            handler.end_headers()
+            handler.wfile.write(text)
+            return
+        handler.send_response(resp.getcode())
+        for name in ("Content-Type", "Content-Length", "Content-Range"):
+            if resp.headers.get(name):
+                handler.send_header(name, resp.headers.get(name))
+        handler.end_headers()
+        while first:
+            handler.wfile.write(first)
+            first = resp.read(32768)
+    finally:
+        resp.close()
+
+
 def get_hls_server_port():
     global _HLS_SERVER, _HLS_SERVER_PORT
     if _HLS_SERVER_PORT:
@@ -49526,7 +50015,11 @@ def get_hls_server_port():
             def do_GET(self):
                 try:
                     path = self.path.split('?')[0].lstrip('/')
-                    vid_id = path.replace('hls_', '').replace('.m3u8', '')
+                    if path.startswith('u/'):
+                        _hls_relay(self, path[2:].rsplit('.', 1)[0])
+                        return
+                    relay = path.startswith('relay_')
+                    vid_id = path[6 if relay else 4:].rsplit('.', 1)[0]
                     manifest = _HLS_MANIFEST_CACHE.get(vid_id) or _HLS_MANIFEST_CACHE.get('latest')
                     if not manifest:
                         fpath = "/tmp/ss_hls_{}.m3u8".format(vid_id)
@@ -49536,6 +50029,8 @@ def get_hls_server_port():
                                     manifest = f.read()
                             except Exception:
                                 pass
+                    if manifest and relay:
+                        manifest = _hls_relay_text(manifest)
                     if manifest:
                         data = manifest.encode('utf-8') if isinstance(manifest, str) else manifest
                         self.send_response(200)
@@ -49558,7 +50053,15 @@ def get_hls_server_port():
             def log_message(self, format, *args):
                 pass
 
-        server = HTTPServer(('127.0.0.1', 0), HLSHandler)
+        try:
+            from socketserver import ThreadingMixIn
+        except ImportError:
+            from SocketServer import ThreadingMixIn
+
+        class HLSServer(ThreadingMixIn, HTTPServer):     # picture and sound are fetched side by side
+            daemon_threads = True
+
+        server = HLSServer(('127.0.0.1', 0), HLSHandler)
         _HLS_SERVER_PORT = server.server_address[1]
         _HLS_SERVER = server
         t = threading.Thread(target=server.serve_forever)
@@ -49944,7 +50447,7 @@ class MatchHighlightsScreen(Screen):
 
         def _bg_worker():
             try:
-                res = self._extract_stream_url(vid_id, target_res=cur_res)
+                res = self._extract_stream_url(vid_id, target_res=cur_res, deep=False)
                 stream_url = res[0]
                 headers = res[1] if len(res) > 1 else {}
                 full_desc = res[2] if len(res) > 2 else ""
@@ -50322,181 +50825,10 @@ class MatchHighlightsScreen(Screen):
 
         self.play_video(video.get('url', ''), title, vid_id=vid_id)
 
-    def _extract_stream_url(self, yt_id, target_res=None):
-        """
-        Extracts stream URL according to the selected resolution:
-        - '360': Native progressive MP4 with audio (format 18 via android client).
-                 Plays instantly with zero demuxing overhead.
-        - '720', '1080', '480', 'auto': Master HLS manifest (.m3u8) with synchronized AVC video
-                 and AAC audio, giving adaptive HD without video/audio desync.
-        - Returns (direct_stream, headers, full_desc).
-        """
-        if target_res is None:
-            target_res = get_highlights_resolution()
-
-        target_url = "https://www.youtube.com/watch?v={}".format(yt_id)
-        direct_stream = None
-        headers = {}
-        full_desc = ""
-
-        # Make sure standalone binary path is in sys.path for potential zipapp import
-        for p in ["/usr/bin/yt-dlp", "/usr/local/bin/yt-dlp", "/usr/bin/youtube-dl"]:
-            if os.path.exists(p) and p not in sys.path:
-                try:
-                    sys.path.insert(0, p)
-                except Exception:
-                    pass
-
-        # Strategy 1: If 360p is chosen, get native progressive MP4 (format 18) with audio
-        if target_res == '360':
-            for mod_name in ["yt_dlp", "youtube_dl"]:
-                try:
-                    mod = __import__(mod_name)
-                    ydl_opts_android = {
-                        'quiet': True,
-                        'no_warnings': True,
-                        'skip_download': True,
-                        'socket_timeout': 8,
-                        'extractor_args': {'youtube': {'player_client': ['android']}}
-                    }
-                    with mod.YoutubeDL(ydl_opts_android) as ydl:
-                        info = ydl.extract_info(target_url, download=False)
-                        if info:
-                            headers = info.get('http_headers', {})
-                            formats = info.get('formats', [])
-                            full_desc = info.get('description', '') or ""
-                            for f in formats:
-                                fid = str(f.get('format_id') or '')
-                                vc = f.get('vcodec')
-                                ac = f.get('acodec')
-                                u = f.get('url', '')
-                                if vc not in (None, 'none') and ac not in (None, 'none') and 'mime=audio' not in u:
-                                    if fid == '18' or f.get('height') == 360:
-                                        direct_stream = u
-                                        break
-                            if direct_stream:
-                                break
-                except Exception as e:
-                    log_dbg("[MatchHighlights] Android client 360p extractor error: {}".format(e))
-
-        # Strategy 2: For 720p, 1080p, 480p, auto: In-process module extraction for Master HLS manifest
-        if not direct_stream and target_res != '360':
-            for mod_name in ["yt_dlp", "youtube_dl"]:
-                try:
-                    mod = __import__(mod_name)
-                    ydl_opts_web = {
-                        'quiet': True,
-                        'no_warnings': True,
-                        'skip_download': True,
-                        'socket_timeout': 8,
-                    }
-                    with mod.YoutubeDL(ydl_opts_web) as ydl:
-                        info = ydl.extract_info(target_url, download=False)
-                        if info:
-                            headers = info.get('http_headers', {})
-                            formats = info.get('formats', [])
-                            if not full_desc:
-                                full_desc = info.get('description', '') or ""
-
-                            m_url = None
-                            for f in formats:
-                                if f.get('manifest_url') and 'hls' in f.get('manifest_url'):
-                                    m_url = f.get('manifest_url')
-                                    break
-
-                            prog_18 = None
-                            prog_22 = None
-                            for f in formats:
-                                fid = str(f.get('format_id') or '')
-                                vc = f.get('vcodec')
-                                ac = f.get('acodec')
-                                u = f.get('url', '')
-                                if vc not in (None, 'none') and ac not in (None, 'none') and 'mime=audio' not in u:
-                                    h = f.get('height') or 0
-                                    if fid == '18' or h == 360:
-                                        prog_18 = u
-                                    elif fid == '22' or h == 720:
-                                        prog_22 = u
-
-                            if m_url:
-                                direct_stream = m_url
-                            elif prog_22:
-                                direct_stream = prog_22
-                            elif prog_18:
-                                direct_stream = prog_18
-
-                            if direct_stream:
-                                break
-                except Exception as e:
-                    log_dbg("[MatchHighlights] In-process {} resolver: {}".format(mod_name, e))
-
-        # Strategy 3: CLI -j JSON dump (Robust fallback for OpenBH / images where yt-dlp is binary only)
-        if not direct_stream:
-            bin_candidates = ["yt-dlp", "/usr/bin/yt-dlp", "/usr/local/bin/yt-dlp", "youtube-dl", "/usr/bin/youtube-dl"]
-            for bin_path in bin_candidates:
-                try:
-                    import subprocess
-                    cmd = [bin_path, "--no-warnings", "--no-playlist", "-j", target_url]
-                    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                    out, err = p.communicate(timeout=15)
-                    if p.returncode == 0 and out.strip():
-                        import json
-                        info = json.loads(out.decode('utf-8', errors='ignore'))
-                        if info:
-                            if not headers:
-                                headers = info.get('http_headers', {})
-                            if not full_desc:
-                                full_desc = info.get('description', '') or ""
-                            formats = info.get('formats', [])
-                            m_url = None
-                            for f in formats:
-                                if f.get('manifest_url') and 'hls' in f.get('manifest_url'):
-                                    m_url = f.get('manifest_url')
-                                    break
-                            prog_18 = None
-                            for f in formats:
-                                fid = str(f.get('format_id') or '')
-                                vc = f.get('vcodec')
-                                ac = f.get('acodec')
-                                u = f.get('url', '')
-                                if vc not in (None, 'none') and ac not in (None, 'none') and 'mime=audio' not in u:
-                                    if fid == '18' or f.get('height') == 360:
-                                        prog_18 = u
-                                        break
-                            if target_res == '360' and prog_18:
-                                direct_stream = prog_18
-                            elif m_url:
-                                direct_stream = m_url
-                            elif prog_18:
-                                direct_stream = prog_18
-                            if direct_stream:
-                                log_dbg("[MatchHighlights] CLI -j extracted stream [{}]: {}".format(target_res, direct_stream[:80]))
-                                break
-                except Exception as e:
-                    log_dbg("[MatchHighlights] CLI -j resolver error ({}): {}".format(bin_path, e))
-
-        # Strategy 4: CLI Android client format 18 (Direct progressive MP4 fallback)
-        if not direct_stream:
-            bin_candidates = ["yt-dlp", "/usr/bin/yt-dlp", "/usr/local/bin/yt-dlp", "youtube-dl", "/usr/bin/youtube-dl"]
-            for bin_path in bin_candidates:
-                try:
-                    import subprocess
-                    cmd = [bin_path, "--no-warnings", "--extractor-args", "youtube:player_client=android", "-f", "18", "-g", target_url]
-                    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                    out, err = p.communicate(timeout=10)
-                    if p.returncode == 0 and out.strip():
-                        u = out.strip().decode('utf-8', errors='ignore').splitlines()[0].strip()
-                        if u.startswith("http"):
-                            direct_stream = u
-                            log_dbg("[MatchHighlights] CLI Android format 18 fallback extracted: {}".format(u[:80]))
-                            break
-                except Exception as e:
-                    log_dbg("[MatchHighlights] CLI Android format 18 error: {}".format(e))
-
-        if direct_stream and direct_stream.startswith("http") and "manifest.googlevideo.com" in direct_stream:
-            direct_stream = self._filter_hls_manifest(direct_stream, yt_id, target_res=target_res)
-
-        return direct_stream, headers, full_desc
+    def _extract_stream_url(self, yt_id, target_res=None, deep=True):
+        """(stream, headers, description, full answer) of a YouTube video, see ss_yt_resolve()."""
+        res = ss_yt_resolve(yt_id, target_res or get_highlights_resolution(), deep=deep)
+        return res["url"], res["headers"], res["desc"], res
 
     def _filter_hls_manifest(self, m_url, vid_id="", target_res=None):
         """
@@ -50519,7 +50851,7 @@ class MatchHighlightsScreen(Screen):
                 import urllib2 as _req
             import ssl
             ctx = ssl._create_unverified_context() if hasattr(ssl, '_create_unverified_context') else None
-            req = _req.Request(m_url, headers={'User-Agent': 'Mozilla/5.0'})
+            req = _req.Request(m_url, headers={'User-Agent': YT_BROWSER_UA})
             resp = _req.urlopen(req, context=ctx, timeout=8)
             content = resp.read()
             if isinstance(content, bytes):
@@ -50530,6 +50862,7 @@ class MatchHighlightsScreen(Screen):
             lines = content.splitlines()
             header_lines = []
             audio_groups = {}
+            audio_rank = {}
 
             # 1. Parse header lines and map all available audio rendition groups
             for line in lines:
@@ -50538,7 +50871,14 @@ class MatchHighlightsScreen(Screen):
                 elif line.startswith('#EXT-X-MEDIA:') and 'TYPE=AUDIO' in line:
                     m = re.search(r'GROUP-ID="([^"]+)"', line)
                     if m:
-                        audio_groups[m.group(1)] = line
+                        # a group holds the original commentary and the dubbed tracks YouTube adds
+                        low = line.lower()
+                        rank = (0 if re.search(r'acont(=|%3d|%253d)original|name="[^"]*original', low) else
+                                3 if re.search(r'acont(=|%3d|%253d)dubbed|name="[^"]*dubbed', low) else
+                                1 if 'default=yes' in low else 2)
+                        if rank < audio_rank.get(m.group(1), 9):
+                            audio_rank[m.group(1)] = rank
+                            audio_groups[m.group(1)] = line
 
             # Select unified audio group: group "234" is standard high-quality AAC-LC (itag 140)
             selected_gid = "234" if "234" in audio_groups else (list(audio_groups.keys())[0] if audio_groups else None)
@@ -50621,7 +50961,7 @@ class MatchHighlightsScreen(Screen):
             out_lines.extend(header_lines)
             out_lines.extend(audio_lines)
             for v in variants:
-                out_lines.append(v[2])
+                out_lines.append(re.sub(r',(SUBTITLES|CLOSED-CAPTIONS)=("[^"]*"|NONE)', '', v[2]))  # tracks not listed here
                 out_lines.append(v[3])
 
             manifest_text = '\n'.join(out_lines) + '\n'
@@ -50675,8 +51015,10 @@ class MatchHighlightsScreen(Screen):
         if direct_stream.startswith("/"):
             play_url = direct_stream
         elif "googlevideo.com" in direct_stream or "127.0.0.1" in direct_stream or "localhost" in direct_stream:
-            # Google Video URLs & Localhost streaming URLs: do not append #User-Agent with spaces as it breaks GStreamer/FFmpeg URI parsers
-            play_url = direct_stream
+            # YouTube answers the receiver's default User-Agent (HbbTV) with 403. The players cut off "#User-Agent=..."
+            # before they open the address.
+            ua = (headers or {}).get('User-Agent')
+            play_url = "{}#User-Agent={}".format(direct_stream, ua) if ua and "#" not in direct_stream else direct_stream
         else:
             hdr_parts = []
             ua = (headers or {}).get('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36')
@@ -50708,6 +51050,9 @@ class MatchHighlightsScreen(Screen):
                 pass
             if not stype:
                 stype = get_best_streaming_service_type()
+
+        if str(stype) != "5002":                             # GStreamer: see _hls_relay()
+            play_url = play_url.replace("/hls_", "/relay_", 1) if play_url.startswith("http://127.0.0.1:") else play_url
 
         # Construct eServiceReference with canonical format
         if play_url.startswith("/"):
@@ -50872,14 +51217,6 @@ class MatchHighlightsScreen(Screen):
 
         if is_yt:
             log_diag("[PLAY_VIDEO_YT] Routing to YouTube resolution pipeline")
-            if not is_ytdlp_installed():
-                log_diag("[PLAY_VIDEO_YT] yt-dlp is NOT installed! Prompting user installation.")
-                def _retry_after_install():
-                    if is_ytdlp_installed():
-                        self.play_video(url, title, vid_id)
-                prompt_install_video_libraries(self.session, on_finish=_retry_after_install, reason="missing")
-                return
-
             def _resolve_and_play():
                 cur_res = get_highlights_resolution()
                 log_diag("[PLAY_VIDEO_YT_RESOLVE] Starting in-process stream resolution for vid_id='{}' res='{}'".format(vid_id, cur_res))
@@ -50901,10 +51238,7 @@ class MatchHighlightsScreen(Screen):
                                 self["status"].setText("")
                         except Exception:
                             pass
-                        def _retry_after_install():
-                            if is_ytdlp_installed():
-                                self.play_video(url, title, vid_id)
-                        prompt_install_video_libraries(self.session, on_finish=_retry_after_install, reason="fail")
+                        ss_yt_failed(self.session, res[3], on_retry=lambda: self.play_video(url, title, vid_id))
                     reactor.callFromThread(_on_resolve_failed)
 
             wait_msg = u"جاري استخراج وتشغيل الفيديو..." if PLUGIN_LANGUAGE == "ar" else "Resolving and loading video stream..."
