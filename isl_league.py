@@ -24,7 +24,7 @@ Source: https://iraqstarsleague.com (checked 8 Dec 2026)
 league_id 1 = Iraq Stars League (isl.1), 2 = Iraqi Premier Division League (isl.2).
 No enigma2 imports: everything here can be tested on a PC.
 """
-from __future__ import absolute_import, division, print_function
+from __future__ import absolute_import, division, print_function, unicode_literals
 
 import calendar
 import datetime
@@ -44,6 +44,13 @@ try:
     from urllib.request import Request, urlopen
 except ImportError:                                  # Python 2
     from urllib2 import Request, urlopen
+import sys
+if sys.version_info[0] < 3:
+    from .dreamos import open, re, ss_strftime, str      # DreamOS (Python 2.7): see dreamos.py
+else:
+    def ss_strftime(when, fmt):
+        return when.strftime(fmt)
+
 
 SITE = "https://iraqstarsleague.com"
 SCHEME = "isl://"
@@ -336,7 +343,7 @@ def make_status(row, live=None, ko=None):
                          "description": desc, "detail": detail or short, "shortDetail": short}}
 
     if st == "scheduled":
-        when = datetime.datetime.fromtimestamp(int(ko)).strftime("%a %d/%m %H:%M") if ko else ""
+        when = ss_strftime(datetime.datetime.fromtimestamp(int(ko)), "%a %d/%m %H:%M") if ko else ""
         return s("pre", False, "Scheduled", "SCH", detail=when or "Scheduled")
     if st == "finished":
         desc = "Full Time" + (" (%s)" % label.split(u"\u00b7", 1)[1].strip() if u"\u00b7" in label else "")

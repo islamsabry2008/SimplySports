@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Fantasy: the main screen as a football globe. See README.md in this folder."""
-from __future__ import absolute_import
+from __future__ import absolute_import, unicode_literals
 import os
 
 TITLE = "Fantasy"
@@ -62,7 +62,7 @@ def set_option(key, value):
 def open_options(screen):
     """Settings > Fantasy Theme Style."""
     P = _plugin()
-    from Screens.ChoiceBox import ChoiceBox
+    ChoiceBox = P.ChoiceBox
     from .strings import tr
     menu = [(u"%s: %s" % (tr(P, LABELS[k]), tr(P, LABELS[option(k)])), k) for k, _c in OPTIONS]
 

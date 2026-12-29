@@ -3,6 +3,7 @@
 
 They stay in here: "FINAL" on a card means that the match is over, but elsewhere in the plugin it is
 the final of a cup. Only the names that plugin.py shows in its own menus go into its dictionary."""
+from __future__ import absolute_import, unicode_literals
 
 MENU = {
     "Fantasy": u"\u0641\u0627\u0646\u062a\u0627\u0632\u064a",

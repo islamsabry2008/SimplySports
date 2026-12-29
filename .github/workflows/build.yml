@@ -12,36 +12,44 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build DEB and IPK Packages
+      - name: Build DEB (DreamOS) and IPK (all other images)
         run: |
+          set -e
           PKG="enigma2-plugin-extensions-simplysports"
-          VER="1.0+git${GITHUB_RUN_NUMBER}"
-          mkdir -p build/DEBIAN
-          mkdir -p build/usr/lib/enigma2/python/Plugins/Extensions/SimplySports
+          VER="$(tr -d '[:space:]' < version.txt)+git${GITHUB_RUN_NUMBER}"
+          DIR="usr/lib/enigma2/python/Plugins/Extensions/SimplySports"
 
-          cp -r * build/usr/lib/enigma2/python/Plugins/Extensions/SimplySports/ 2>/dev/null || true
-          rm -rf build/usr/lib/enigma2/python/Plugins/Extensions/SimplySports/build
+          mkdir -p out/deb/DEBIAN "out/deb/$DIR"
+          git archive HEAD | tar -x -C "out/deb/$DIR"
+          rm -rf "out/deb/$DIR/.github" "out/deb/$DIR/themes/fantasy/tools"
+          find out/deb/usr -type d -exec chmod 755 {} +
+          find out/deb/usr -type f -exec chmod 644 {} +
 
-          cat << EOF > build/DEBIAN/control
-          Package: $PKG
-          Version: $VER
-          Section: extra
-          Priority: optional
-          Architecture: all
-          Maintainer: Ahmed-Mohammed-Abbas
-          Description: SimplySports Plugin for Enigma2
-          EOF
+          control() {
+            echo "Package: $PKG"
+            echo "Version: $VER"
+            echo "Section: extra"
+            echo "Priority: optional"
+            echo "Architecture: all"
+            echo "Maintainer: Ahmed-Mohammed-Abbas"
+          }
 
-          chmod -R 755 build
-          
-          # Build DEB (using gzip for DreamOS compatibility)
-          dpkg-deb -Zgzip --build build "${PKG}_${VER}_all.deb"
+          # ---- DreamOS (Dreambox, Python 2.7): .deb, gzip because of its older dpkg
+          { control
+            echo "Depends: enigma2, python-compression, python-datetime, python-difflib, python-email, python-html, python-io, python-json, python-logging, python-math, python-threading, python-twisted-web, python-zlib"
+            echo "Description: SimplySports - live scores, goal alerts and highlights (DreamOS)"
+          } > out/deb/DEBIAN/control
+          dpkg-deb --root-owner-group -Zgzip --build out/deb "${PKG}_${VER}_all.deb"
 
-          # Convert to IPK format
-          mkdir -p ipk_work
-          cd ipk_work
-          ar x "../${PKG}_${VER}_all.deb"
-          tar --numeric-owner --group=0 --owner=0 -czf "../${PKG}_${VER}_all.ipk" ./debian-binary ./control.tar.gz ./data.tar.gz
+          # ---- OpenATV, OpenPLi, OpenViX, ... (Python 3): .ipk; no dependencies, the package names differ between images
+          mkdir -p out/ipk
+          { control
+            echo "Description: SimplySports - live scores, goal alerts and highlights"
+          } > out/ipk/control
+          tar --numeric-owner --owner=0 --group=0 -C out/ipk -czf out/control.tar.gz ./control
+          tar --numeric-owner --owner=0 --group=0 -C out/deb -czf out/data.tar.gz ./usr
+          echo "2.0" > out/debian-binary
+          (cd out && ar rc "../${PKG}_${VER}_all.ipk" debian-binary control.tar.gz data.tar.gz)
 
       - name: Upload Packages as Artifacts
         uses: actions/upload-artifact@v4

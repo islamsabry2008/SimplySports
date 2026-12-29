@@ -1,4 +1,7 @@
-from __future__ import absolute_import, division, print_function
+# -*- coding: utf-8 -*-
+# One file for every receiver: Python 3 images (OpenATV, OpenPLi, OpenViX, ...) and DreamOS on a Dreambox
+# (Python 2.7). So: no f-strings here, use "...".format(...). See dreamos.py.
+from __future__ import absolute_import, division, print_function, unicode_literals
 import os
 import sys
 import threading
@@ -48,9 +51,47 @@ try:
 except ImportError:
     twisted_ssl = None
 
-from twisted.web.client import Agent, readBody, getPage, downloadPage, HTTPConnectionPool
+from twisted.web.client import Agent, readBody, HTTPConnectionPool
+try:
+    from twisted.web.client import getPage, downloadPage
+except ImportError:                     # removed from newer Twisted versions; OpenATV has its own then
+    from Tools.Downloader import getPage, downloadPage
 from functools import partial
-from enigma import eTimer, eListboxPythonMultiContent, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_HALIGN_CENTER, RT_VALIGN_CENTER, RT_VALIGN_TOP, RT_WRAP, getDesktop, eConsoleAppContainer, gRGB, addFont, eEPGCache, eServiceReference, eServiceCenter, ePoint, eSize
+from enigma import iPlayableService, eTimer, eListboxPythonMultiContent, gFont, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_HALIGN_CENTER, RT_VALIGN_CENTER, RT_VALIGN_TOP, RT_WRAP, getDesktop, eConsoleAppContainer, gRGB, addFont, eEPGCache, eServiceReference, eServiceCenter, ePoint, eSize, ePicLoad
+import json
+
+# DreamOS (Dreambox OE 2.5 / OE 2.6): dreamos.py gives the names used in this file the behaviour they have on
+# Python 3 and on the other images. Nobody else reads it.
+SS_DREAMOS = sys.version_info[0] < 3
+if SS_DREAMOS:
+    from .dreamos import *          # noqa: F401,F403
+else:
+    def ss_strftime(when, fmt):
+        """when.strftime(fmt); DreamOS needs its own way for day and month names."""
+        return when.strftime(fmt)
+
+    def ss_strptime(text, fmt):
+        return datetime.datetime.strptime(text, fmt)
+
+
+def _ss_day_keys():
+    text = _t("< > / << >> Browse Days")
+    if SS_DREAMOS:
+        text = "CH+ / CH-  " + text.replace("< > / << >>", "").strip()
+    return text
+
+
+def _ss_etree():
+    try:
+        import xml.etree.cElementTree as etree      # Python 2.7 only
+    except ImportError:
+        import xml.etree.ElementTree as etree
+    return etree
+
+
+def _ss_plain(method):
+    """Class.method as a plain function (Python 2 would call it only with an instance of that class)."""
+    return getattr(method, '__func__', method)
 
 
 # ==============================================================================
@@ -141,6 +182,18 @@ class MenuList(_SSBaseMenuList):
 
     def _ss_multi(self):
         return isinstance(self.l, eListboxPythonMultiContent)
+
+    if SS_DREAMOS:
+        def applySkin(self, desktop, parent):
+            """The rows are drawn for a dark bar. If the screen names no colour for it, the receiver's skin
+            decides, and with a white bar nothing can be read; so it gets the colour of the Arena screen."""
+            done = _SSBaseMenuList.applySkin(self, desktop, parent)
+            named = [a[0] for a in self.skinAttributes or ()]
+            if self.instance is not None and "backgroundColorSelected" not in named:
+                stadium = getattr(global_sports_monitor, "theme_mode", "") == "ucl"
+                self.instance.setBackgroundColorSelected(gRGB(0x1A3A6B if stadium else 0x2E3F9E))
+                self.instance.setForegroundColorSelected(gRGB(0xFFFFFF))
+            return done
 
     def setList(self, menuList):
         self.list = menuList
@@ -586,7 +639,6 @@ def ss_plugin_icon():
     return "picon.png"
 
 
-import json
 import datetime
 import math
 import random
@@ -793,7 +845,7 @@ FIREBASE_URL = "https://simplysports-votes-default-rtdb.europe-west1.firebasedat
 # this version (it rejects writes from older ones). See FIREBASE_SETUP.md.
 FIREBASE_WEB_API_KEY = "AIzaSyDTo90doEeXZvHcyB2w71cAKo92Eiq7HZs"   # project simplysports-votes
 FIREBASE_AUTH_FILE = "/etc/enigma2/simplysports_auth.json"
-VERSION = "7.7"
+VERSION = "7.8.1"
 
 # ==============================================================================
 # UNIVERSAL SKIN RESOLUTION SCALER (720p, 1080p, 1440p, 4K/2160p)
@@ -851,7 +903,7 @@ def scale_skin_xml(xml_string, base_w=1920, base_h=1080):
         x_str = m.group(2)
         y_str = m.group(3)
         if x_str.lower() == "center" and y_str.lower() == "center":
-            return f'{attr}="center,center"'
+            return '{attr}="center,center"'.format(attr=attr)
         try:
             x = int(x_str)
             y = int(y_str)
@@ -861,7 +913,7 @@ def scale_skin_xml(xml_string, base_w=1920, base_h=1080):
             else:
                 sx_val = int(round(x * scale_x))
                 sy_val = int(round(y * scale_y))
-            return f'{attr}="{sx_val},{sy_val}"'
+            return '{attr}="{sx_val},{sy_val}"'.format(attr=attr, sx_val=sx_val, sy_val=sy_val)
         except ValueError:
             return m.group(0)
 
@@ -869,7 +921,7 @@ def scale_skin_xml(xml_string, base_w=1920, base_h=1080):
         font_name = m.group(1)
         font_size = int(m.group(2))
         scaled_size = max(10, int(round(font_size * scale_y)))
-        return f'font="{font_name};{scaled_size}"'
+        return 'font="{font_name};{scaled_size}"'.format(font_name=font_name, scaled_size=scaled_size)
 
     # Scale position="X,Y" (supports positive, negative, and center coordinates)
     res = re.sub(r'(position)="(-?\d+|center),(-?\d+|center)"', scale_pos_match, xml_string)
@@ -910,8 +962,8 @@ TRANSLATIONS = {
     "Refreshing matches...":       {"ar": u"\u062c\u0627\u0631\u064d \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a..."},
     "Fetching data from livescore.cz...": {"ar": u"\u062c\u0627\u0631\u064d \u062c\u0644\u0628 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 livescore.cz..."},
     "< > / << >> Browse Days":    {"ar": u"\u062a\u0635\u0641\u062d \u0627\u0644\u0623\u064a\u0627\u0645 < > / << >>"},
-    "DNS / Network Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu": {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644 / DNS: \u064a\u0631\u062c\u0649 \u0636\u0628\u0637 Nameserver \u0641\u064a openVIX (\u0627\u0644\u0642\u0627\u0626\u0645\u0629 > \u0625\u0639\u062f\u0627\u062f\u0627\u062a > \u0627\u0644\u0634\u0628\u0643\u0629 > Nameserver: 8.8.8.8)"},
-    "DNS Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu": {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u062e\u0627\u062f\u0645 \u0627\u0644\u0623\u0633\u0645\u0627\u0621 (DNS): \u064a\u0631\u062c\u0649 \u0636\u0628\u0637 Nameserver \u0641\u064a \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0634\u0628\u0643\u0629 openVIX"},
+    "DNS / Network Error: Please set Nameserver (8.8.8.8) in the Network Settings": {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644 / DNS: \u064a\u0631\u062c\u0649 \u0636\u0628\u0637 Nameserver \u0641\u064a \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0628\u0643\u0629 (Nameserver: 8.8.8.8)"},
+    "DNS Error: Please set Nameserver (8.8.8.8) in the Network Settings": {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u062e\u0627\u062f\u0645 \u0627\u0644\u0623\u0633\u0645\u0627\u0621 (DNS): \u064a\u0631\u062c\u0649 \u0636\u0628\u0637 Nameserver \u0641\u064a \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0628\u0643\u0629 (Nameserver: 8.8.8.8)"},
     "Connection Timeout: Slow network or server response": {"ar": u"\u0627\u0646\u062a\u0647\u062a \u0645\u0647\u0644\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644: \u0627\u0633\u062a\u062c\u0627\u0628\u0629 \u0627\u0644\u0633\u064a\u0631\u0641\u0631 \u0628\u0637\u064a\u0626\u0629 \u0623\u0648 \u0627\u0644\u0634\u0628\u0643\u0629 \u0636\u0639\u064a\u0641\u0629"},
     "Network Connection Error":   {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0634\u0628\u0643\u0629"},
     "Connection Error":           {"ar": u"\u062e\u0637\u0623 \u0641\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0633\u064a\u0631\u0641\u0631"},
@@ -2013,7 +2065,6 @@ def fetch_sports_headlines(max_items=6):
             resp = urlopen(req, timeout=8)
             raw = resp.read().decode("utf-8", errors="ignore")
             # Lightweight XML title extraction (no heavy parser needed)
-            import re
             items = re.findall(r"<item>.*?<title>\s*(.*?)\s*</title>", raw, re.DOTALL)
             for title in items:
                 clean = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", title).strip()
@@ -2152,8 +2203,7 @@ def fetch_soccer_teams_threaded(league_slug, on_result):
 
         reactor.callFromThread(on_result, teams)
 
-    import threading
-    threading.Thread(target=_run, daemon=True).start()
+    _start_daemon(_run)
 
 def resolve_team_ref_threaded(ref_url, on_result):
     """Fetch a single team $ref URL and return a minimal dict (used when inline fields are missing)."""
@@ -2176,8 +2226,7 @@ def resolve_team_ref_threaded(ref_url, on_result):
         except Exception as e:
             log_dbg("[FavTeams] resolve_team_ref failed: {}".format(e))
             reactor.callFromThread(on_result, None)
-    import threading
-    threading.Thread(target=_run, daemon=True).start()
+    _start_daemon(_run)
 
 
 def clean_ai_text(text):
@@ -2191,7 +2240,6 @@ def clean_ai_text(text):
     if not text:
         return ""
 
-    import re
     # 1. Remove closed XML-style thought tags
     text = re.sub(r'<think(?:ing)?>.*?</think(?:ing)?>', '', text, flags=re.DOTALL | re.IGNORECASE)
     text = re.sub(r'<thought>.*?</thought>', '', text, flags=re.DOTALL | re.IGNORECASE)
@@ -2879,7 +2927,8 @@ def build_ai_prompt(language, cached_events, match_snapshots, ledger=None):
     return req["system"] + "\n\n" + req["user"]
 
 
-_AI_EMOJI_RE = re.compile(u"[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍⃣]")
+_AI_EMOJI_RE = re.compile(u"[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍⃣]" if sys.maxunicode > 0xFFFF else
+                          u"[\ud83c-\ud83e][\udc00-\udfff]|[☀-➿⬀-⯿️‍⃣]")
 _AI_LABEL_RE = re.compile(
     u"^\\s*(?:(?:message|line|headline|notification|commentary|update|ticker|"
     u"رسالة|السطر|تعليق)"
@@ -3391,7 +3440,7 @@ except ImportError:
     def profile_function(name=None):
         return lambda x: x
 
-    class ProfileBlock:
+    class ProfileBlock(object):
         def __init__(self, *a, **k):
             pass
 
@@ -3408,7 +3457,13 @@ except ImportError:
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-CURRENT_VERSION = "7.7"
+CURRENT_VERSION = "7.8.1"
+# v7.8.1: DreamOS - the name in the main menu ("<not-a-string>") and the bar behind the selected row (white on white).
+# v7.8: DreamOS (Dreambox) too: this file runs on Python 3 images and on DreamOS, which also needs dreamos.py next to it.
+# v7.8: for every image - goal alerts stay on the picture and leave the remote to the TV again (they had fallen back to
+#       a pop-up), LEFT/RIGHT followed quickly by EXIT no longer crashes, CH+/CH- change the day and the page again,
+#       the clip player notices the end of a video, long names in alerts shrink instead of losing a word, and an
+#       update is put in place only when it has arrived completely.
 # v7.7: YouTube highlights play again. YouTube cut off the Android client in December 2026 and is removing the old
 #       360p file (format 18). The plugin now asks YouTube itself for the HLS stream (visionOS client: no JavaScript,
 #       no yt-dlp needed), yt-dlp in its own process is the second way. The player sends a browser User-Agent, because
@@ -3557,9 +3612,22 @@ LOGO_CACHE_DIR = "/tmp/simplysports/logos"
 SHOOTOUT_COUNTS_AS_WIN = False
 
 
+def _start_daemon(func, *args):
+    """A background thread that never keeps enigma2 from ending."""
+    t = threading.Thread(target=func, args=args)
+    t.daemon = True
+    t.start()
+    return t
+
+
+def _utc_from_timestamp(ts):
+    """UTC date and time of a Unix time stamp (Python 2.7 has no datetime.timezone)."""
+    return datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=ts)
+
+
 def _atomic_write_json(path, data, fsync=True):
     """Write JSON to `path` atomically: serialise first, write a temp file in the
-    same directory, then os.replace() it over the target. A power cut or error
+    same directory, then os.rename() it over the target. A power cut or error
     mid-save leaves the previous file intact instead of a truncated one.
     fsync=False for large, frequently rewritten caches where losing the very
     last write is harmless."""
@@ -3571,7 +3639,7 @@ def _atomic_write_json(path, data, fsync=True):
             if fsync:
                 f.flush()
                 os.fsync(f.fileno())
-        os.replace(tmp_path, path)
+        os.rename(tmp_path, path)
     except Exception:
         try:
             if os.path.exists(tmp_path):
@@ -3755,7 +3823,7 @@ def _isl_fg_rows(html):
     try:
         from urllib.parse import unquote
     except ImportError:
-        from urllib import unquote
+        from .dreamos import unquote
     links = [(m.start(), m.end(), m.group(1), unquote(_isl._unescape(m.group(2))))
              for m in re.finditer(r'/matches/(\d{5,})/([^"\'\s<>]+)', html)]
     data, spans, slugs = _isl_fg_json(html), {}, {}
@@ -5802,7 +5870,7 @@ def load_logo_to_widget(screen, widget_name, url, img_id=None, on_loaded=None, k
 # ==============================================================================
 # LOGO CACHE MANAGER (OPTIMIZED: Non-Blocking)
 # ==============================================================================
-class LogoCacheManager:
+class LogoCacheManager(object):
     """Manages local caching of team logos with delayed auto-cleanup"""
     @profile_function("LogoCacheManager")
     def __init__(self):
@@ -6098,7 +6166,6 @@ def extract_win_prediction_from_event(event):
             # d) details spread (e.g. "ARS -650" or "ALA +135" or "-1.5")
             details = odd.get('details', '')
             if details:
-                import re
                 m_ml = re.search(r'([A-Z]{2,4})\s*([+-]\d{3,4})', details)
                 if m_ml:
                     team_abbr = m_ml.group(1)
@@ -6166,7 +6233,7 @@ def get_local_time_str(utc_date_str):
             now = datetime.datetime.now()
             time_str = "{:02d}:{:02d}".format(local_dt.hour, local_dt.minute)
             if local_dt.date() == now.date(): return str(time_str)
-            else: return local_dt.strftime("%a %d/%m") + " " + time_str
+            else: return ss_strftime(local_dt, "%a %d/%m") + " " + time_str
     except Exception:
         pass
     return "--:--"
@@ -6350,7 +6417,6 @@ def get_scaled_pixmap(path, width, height):
         return val[0]
 
     try:
-        from enigma import ePicLoad
         sc = ePicLoad()
         # 6th param = 0 (disable background padding color to force transparent scaling)
         sc.setPara((width, height, 1, 1, 0, 0, "#00000000"))
@@ -8500,7 +8566,6 @@ def VNextListEntry(entry, alpha=0):
 
 
 def convert_czech_time_to_local(time_str, date_offset=0):
-    import re
     import datetime
     import time
     m = re.match(r'^(\d{2}):(\d{2})(.*)$', time_str)
@@ -8537,7 +8602,6 @@ def convert_czech_time_to_local(time_str, date_offset=0):
         return time_str
 
 def convert_czech_datetime_to_local(dt_str):
-    import re
     import datetime
     import time
     m = re.match(r'^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})(.*)$', dt_str)
@@ -8575,7 +8639,6 @@ def parse_livescore_cz(html_data, day_offset=0):
     Parses Livescore.cz HTML into a flat list of dictionaries representing
     either League Headers or Match Rows.
     """
-    import re
     results = []
     
     # Split by <h4> to get league sections
@@ -10538,7 +10601,6 @@ def LeaderboardListEntry(rank, name, score, is_me=False):
 class AIToast(OverlayToastMixin, Screen):
     """Non-invasive AI Mode notification ticker that appears at the bottom."""
     def __init__(self, session, text, duration_ms=10000):
-        from enigma import eTimer
         Screen.__init__(self, session)
         self.monitor = global_sports_monitor
 
@@ -10563,7 +10625,6 @@ class AIToast(OverlayToastMixin, Screen):
         self["msg"] = Label(text)
 
         # ActionMap makes it dismissable via ANY standard button
-        from Components.ActionMap import ActionMap
         self["actions"] = ActionMap(["SetupActions", "DirectionActions", "OkCancelActions", "ColorActions"], {
             "cancel": self.dismiss,
             "ok":     self.dismiss,
@@ -10590,7 +10651,7 @@ class AIToast(OverlayToastMixin, Screen):
 # ==============================================================================
 # SPORTS MONITOR (FIXED: Stable Sorting)
 # ==============================================================================
-class SportsMonitor:
+class SportsMonitor(object):
     @profile_function("SportsMonitor")
     def __init__(self):
         self.active = False
@@ -10633,7 +10694,7 @@ class SportsMonitor:
         self.lineup_alerts = True           # favourite teams: lineups announced
         self.followed_matches = {}          # match_id -> kick-off epoch
         self.in_standby = False
-        self._overlay_toasts = set()
+        self._overlay_toasts = {}         # id(dialog) -> dialog (a screen is not hashable)
         self._queue_wakeup = None
         self._cur_prog_cache = None
         # Favourite-team reminders run on their own 60 s timer (no ESPN polling)
@@ -10730,7 +10791,6 @@ class SportsMonitor:
 
         self.logo_cache = LogoCacheManager()
         self.last_update = 0
-        import os
         if os.path.exists("/etc/enigma2"):
             self.cache_file = "/etc/enigma2/simplysports_cache.json"
             self.all_matches_cache_file = "/etc/enigma2/simplysports_all_matches_cache.json"
@@ -11306,7 +11366,6 @@ class SportsMonitor:
         try:
             check_and_repair_dns()
             import ssl
-            import json
             from urllib.request import Request, urlopen
             url = "{}/remote_config.json".format(FIREBASE_URL)
             req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -11526,7 +11585,6 @@ class SportsMonitor:
 
         def _run():
             try:
-                import re
                 m = re.search(r'/sports/([^/]+)/([^/]+)/scoreboard', league_url)
                 if not m:
                     return
@@ -11628,8 +11686,7 @@ class SportsMonitor:
             finally:
                 self.predictor_inflight.discard(match_id)
 
-        t = threading.Thread(target=_run, daemon=True)
-        t.start()
+        _start_daemon(_run)
 
     # How long a cached prediction is trusted before it is looked up again
     PREDICTOR_TTL_S = {'none': 3600, 'model': 3 * 3600}
@@ -11896,7 +11953,7 @@ class SportsMonitor:
                 matches_by_teams = []
 
                 for d_str in dates_to_check:
-                    u = f"https://egypl-api.azurewebsites.net/Auth/1667/matches/{d_str}"
+                    u = "https://egypl-api.azurewebsites.net/Auth/1667/matches/{d_str}".format(d_str=d_str)
                     try:
                         req = _urllib.Request(u, headers=hdrs)
                         resp = _urllib.urlopen(req, timeout=6, context=ctx).read().decode('utf-8', errors='ignore')
@@ -11939,7 +11996,7 @@ class SportsMonitor:
                             else:
                                 confirmed_draws.add(eid)
             except Exception as e:
-                log_diag(f"REPAIR: error {e}")
+                log_diag("REPAIR: error {e}".format(e=e))
             finally:
                 reactor.callFromThread(self._apply_epl_repairs,
                                        [eid for eid, _b in epl_candidates],
@@ -11977,7 +12034,7 @@ class SportsMonitor:
                 pts_diff = new_pts - old_pts
 
                 bet_info["result"] = actual_winner
-                bet_info["score"] = f"{h_sc}-{a_sc}"
+                bet_info["score"] = "{h_sc}-{a_sc}".format(h_sc=h_sc, a_sc=a_sc)
                 bet_info["points"] = new_pts
                 bet_info["epl_verified"] = True
 
@@ -11994,7 +12051,7 @@ class SportsMonitor:
                         st["correct"] = int(st.get("correct", 0)) + correct_diff
                 changed = True
                 rescored = True
-                log_diag(f"REPAIR: Corrected EPL bet {eid} from 0-0 to {h_sc}-{a_sc} (Winner: {actual_winner})")
+                log_diag("REPAIR: Corrected EPL bet {eid} from 0-0 to {h_sc}-{a_sc} (Winner: {actual_winner})".format(eid=eid, h_sc=h_sc, a_sc=a_sc, actual_winner=actual_winner))
             elif eid in confirmed_draws:
                 bet_info["epl_verified"] = True   # genuine 0-0: never re-check it
                 changed = True
@@ -12464,7 +12521,7 @@ class SportsMonitor:
         start_ts = time.mktime(datetime.datetime.combine(target_date, datetime.time(0, 0)).timetuple())
         days = set()
         for ts in (start_ts, start_ts + 86399):
-            days.add(datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).date())
+            days.add(_utc_from_timestamp(ts).date())
         days.discard(target_date)
         return sorted(days)
 
@@ -13517,7 +13574,6 @@ class SportsMonitor:
         if answer and domain:
             try:
                 sref = domain[0]
-                from enigma import eServiceReference
                 self.session.nav.playService(eServiceReference(sref))
             except: pass
 
@@ -13935,7 +13991,7 @@ class SportsMonitor:
         is_dns = any(err in fail_str for err in ("DNSLookupError", "gaierror", "Name or service not known"))
         is_timeout = any(err in fail_str for err in ("Timeout", "UserTimeout", "TimeoutError"))
         if is_dns:
-            self._last_batch_error = "DNS Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu"
+            self._last_batch_error = "DNS Error: Please set Nameserver (8.8.8.8) in the Network Settings"
             try:
                 import threading
                 t = threading.Thread(target=check_and_repair_dns, args=(True,))
@@ -14256,7 +14312,7 @@ class SportsMonitor:
         is_dns = any(err in fail_str for err in ("DNSLookupError", "gaierror", "Name or service not known"))
         is_timeout = any(err in fail_str for err in ("Timeout", "UserTimeout", "TimeoutError"))
         if is_dns:
-            self.status_message = "DNS Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu"
+            self.status_message = "DNS Error: Please set Nameserver (8.8.8.8) in the Network Settings"
             try:
                 import threading
                 t = threading.Thread(target=check_and_repair_dns, args=(True,))
@@ -14364,7 +14420,7 @@ class SportsMonitor:
 
         def _run():
             try:
-                import xml.etree.ElementTree as ET
+                ET = _ss_etree()
 
                 season = self.EUROLEAGUE_SEASON
                 today  = datetime.date.today()
@@ -14414,7 +14470,7 @@ class SportsMonitor:
                     s = s.strip()
                     for fmt in ('%d/%m/%Y', '%Y-%m-%d', '%m/%d/%Y', '%d.%m.%Y', '%b %d, %Y'):
                         try:
-                            return datetime.datetime.strptime(s, fmt).date()
+                            return ss_strptime(s, fmt).date()
                         except Exception:
                             pass
                     return None
@@ -14744,7 +14800,7 @@ class SportsMonitor:
             iso_date = ''
             for fmt in ('%d/%m/%Y', '%Y-%m-%d', '%m/%d/%Y', '%d.%m.%Y', '%b %d, %Y'):
                 try:
-                    d = datetime.datetime.strptime(raw_date.strip(), fmt).date()
+                    d = ss_strptime(raw_date.strip(), fmt).date()
                     if raw_time and ':' in raw_time:
                         try:
                             api_dt = datetime.datetime.strptime(raw_time[:5], '%H:%M')
@@ -14954,8 +15010,6 @@ class SportsMonitor:
         def _run():
             try:
                 import urllib.request as _urllib
-                import json
-                import re
                 import datetime
                 import ssl as _ssl
 
@@ -14976,7 +15030,7 @@ class SportsMonitor:
                 events = []
 
                 # 1. Primary match engine: Official EPL Azure REST API
-                azure_url = f"https://egypl-api.azurewebsites.net/Auth/1667/matches/{target_date_str}"
+                azure_url = "https://egypl-api.azurewebsites.net/Auth/1667/matches/{target_date_str}".format(target_date_str=target_date_str)
                 try:
                     req = _urllib.Request(azure_url, headers=hdrs)
                     raw_json = _urllib.urlopen(req, timeout=10, context=ctx).read().decode('utf-8', errors='ignore')
@@ -14989,8 +15043,8 @@ class SportsMonitor:
                             h_id = m.get('homeTeamId', '')
                             a_id = m.get('awayTeamId', '')
 
-                            h_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png" if h_id else ""
-                            a_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png" if a_id else ""
+                            h_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png".format(h_id=h_id) if h_id else ""
+                            a_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png".format(a_id=a_id) if a_id else ""
 
                             h_score = str(m.get('homeScore') if m.get('homeScore') is not None else '')
                             a_score = str(m.get('awayScore') if m.get('awayScore') is not None else '')
@@ -15013,11 +15067,11 @@ class SportsMonitor:
                                 elif status_id == 5 or 'ثاني' in status_name:
                                     te = status_obj.get('TimeElapsed') or {}
                                     mins = te.get('Minutes', 0) if isinstance(te, dict) else 0
-                                    status_short = f"{45 + mins}'" if mins > 0 else "2H"
+                                    status_short = "{}'".format(45 + mins) if mins > 0 else "2H"
                                 elif status_id == 3 or 'اول' in status_name:
                                     te = status_obj.get('TimeElapsed') or {}
                                     mins = te.get('Minutes', 0) if isinstance(te, dict) else 0
-                                    status_short = f"{mins}'" if mins > 0 else "1H"
+                                    status_short = "{mins}'".format(mins=mins) if mins > 0 else "1H"
                                 else:
                                     status_short = 'LIVE'
                             elif status_id in (1, 2) or any(k in status_name for k in ['لم تبدأ', 'بعد قليل']):
@@ -15045,8 +15099,8 @@ class SportsMonitor:
                             ev = {
                                 'id': m_id,
                                 'date': date_iso,
-                                'name': f"{h_name} vs {a_name}",
-                                'shortName': f"{h_name} vs {a_name}",
+                                'name': "{h_name} vs {a_name}".format(h_name=h_name, a_name=a_name),
+                                'shortName': "{h_name} vs {a_name}".format(h_name=h_name, a_name=a_name),
                                 'league_name': league_name,
                                 'league_url': self.EPL_SENTINEL,
                                 'competitions': [{
@@ -15086,11 +15140,11 @@ class SportsMonitor:
                             }
                             events.append(ev)
                 except Exception as e:
-                    log_dbg(f"[EPL] Azure fetch error: {e}")
+                    log_dbg("[EPL] Azure fetch error: {e}".format(e=e))
 
                 # 2. Secondary match engine: FilGoal dated match center (if Azure API returned 0 events)
                 if not events:
-                    filgoal_url = f"https://www.filgoal.com/matches/?date={target_date_str}"
+                    filgoal_url = "https://www.filgoal.com/matches/?date={target_date_str}".format(target_date_str=target_date_str)
                     try:
                         req = _urllib.Request(filgoal_url, headers=hdrs)
                         raw_html = _urllib.urlopen(req, timeout=12, context=ctx).read().decode('utf-8', errors='ignore')
@@ -15104,7 +15158,7 @@ class SportsMonitor:
                                 if ts_m:
                                     try:
                                         ts_sec = int(ts_m.group(0)) / 1000.0
-                                        grp_date_str = datetime.datetime.fromtimestamp(ts_sec, datetime.timezone.utc).strftime("%Y-%m-%d")
+                                        grp_date_str = _utc_from_timestamp(ts_sec).strftime("%Y-%m-%d")
                                     except Exception:
                                         pass
 
@@ -15123,8 +15177,8 @@ class SportsMonitor:
                                     h_name = match.get('HomeTeamName', 'Home')
                                     a_name = match.get('AwayTeamName', 'Away')
 
-                                    h_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png" if h_id else ""
-                                    a_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png" if a_id else ""
+                                    h_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png".format(h_id=h_id) if h_id else ""
+                                    a_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png".format(a_id=a_id) if a_id else ""
 
                                     h_score = str(match.get('HomeScore') if match.get('HomeScore') is not None else '')
                                     a_score = str(match.get('AwayScore') if match.get('AwayScore') is not None else '')
@@ -15158,7 +15212,7 @@ class SportsMonitor:
                                     if m_ts:
                                         try:
                                             ts_sec = int(m_ts.group(0)) / 1000.0
-                                            date_iso = datetime.datetime.fromtimestamp(ts_sec, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                            date_iso = _utc_from_timestamp(ts_sec).strftime("%Y-%m-%dT%H:%M:%SZ")
                                         except Exception:
                                             pass
 
@@ -15173,8 +15227,8 @@ class SportsMonitor:
                                     ev = {
                                         'id': m_id,
                                         'date': date_iso,
-                                        'name': f"{h_name} vs {a_name}",
-                                        'shortName': f"{h_name} vs {a_name}",
+                                        'name': "{h_name} vs {a_name}".format(h_name=h_name, a_name=a_name),
+                                        'shortName': "{h_name} vs {a_name}".format(h_name=h_name, a_name=a_name),
                                         'league_name': league_name,
                                         'league_url': self.EPL_SENTINEL,
                                         'competitions': [{
@@ -15214,12 +15268,12 @@ class SportsMonitor:
                                     }
                                     events.append(ev)
                     except Exception as e:
-                        log_dbg(f"[EPL] FilGoal fetch error: {e}")
+                        log_dbg("[EPL] FilGoal fetch error: {e}".format(e=e))
 
                 # 3. Fallback to EPL official portal if both above returned no events
                 if not events:
                     try:
-                        req = _urllib.Request(f"{self.EPL_BASE_URL}/league/matches", headers=hdrs)
+                        req = _urllib.Request("{}/league/matches".format(self.EPL_BASE_URL), headers=hdrs)
                         raw_html = _urllib.urlopen(req, timeout=12, context=ctx).read().decode('utf-8', errors='ignore')
                         m = re.search(r'<script[^>]*id=[\'"][^\'"]*state[^\'"]*[\'"][^>]*>(.*?)</script>', raw_html, re.DOTALL)
                         if m:
@@ -15233,7 +15287,7 @@ class SportsMonitor:
                                             if ev:
                                                 events.append(ev)
                     except Exception as e:
-                        log_dbg(f"[EPL] Portal fetch error: {e}")
+                        log_dbg("[EPL] Portal fetch error: {e}".format(e=e))
 
                 fake_body = json.dumps({
                     'events': events,
@@ -15241,7 +15295,7 @@ class SportsMonitor:
                 }).encode('utf-8')
                 reactor.callFromThread(self._on_epl_data, fake_body, league_name, sentinel, offset)
             except Exception as e:
-                log_dbg(f"[EPL] Fetch error: {e}")
+                log_dbg("[EPL] Fetch error: {e}".format(e=e))
                 reactor.callFromThread(self._on_epl_error, sentinel, offset)
 
         t = threading.Thread(target=_run)
@@ -15409,8 +15463,8 @@ class SportsMonitor:
             return {
                 'id': m_id,
                 'date': date_str,
-                'name': f"{home_name} vs {away_name}",
-                'shortName': f"{home_name} vs {away_name}",
+                'name': "{home_name} vs {away_name}".format(home_name=home_name, away_name=away_name),
+                'shortName': "{home_name} vs {away_name}".format(home_name=home_name, away_name=away_name),
                 'league_name': league_name,
                 'league_url': self.EPL_SENTINEL,
                 'competitions': [{
@@ -15420,11 +15474,11 @@ class SportsMonitor:
                     'broadcasts': [{'names': ['ON Time Sports 1 HD', 'ON Time Sports 2 HD']}],
                     'competitors': [
                         {
-                            'id': f"epl_{hashlib.md5(home_name.encode('utf-8')).hexdigest()[:6]}",
+                            'id': "epl_{}".format(hashlib.md5(home_name.encode('utf-8')).hexdigest()[:6]),
                             'homeAway': 'home',
                             'score': home_score,
                             'team': {
-                                'id': f"epl_{hashlib.md5(home_name.encode('utf-8')).hexdigest()[:6]}",
+                                'id': "epl_{}".format(hashlib.md5(home_name.encode('utf-8')).hexdigest()[:6]),
                                 'name': home_name,
                                 'displayName': home_name,
                                 'shortDisplayName': home_name,
@@ -15432,11 +15486,11 @@ class SportsMonitor:
                             }
                         },
                         {
-                            'id': f"epl_{hashlib.md5(away_name.encode('utf-8')).hexdigest()[:6]}",
+                            'id': "epl_{}".format(hashlib.md5(away_name.encode('utf-8')).hexdigest()[:6]),
                             'homeAway': 'away',
                             'score': away_score,
                             'team': {
-                                'id': f"epl_{hashlib.md5(away_name.encode('utf-8')).hexdigest()[:6]}",
+                                'id': "epl_{}".format(hashlib.md5(away_name.encode('utf-8')).hexdigest()[:6]),
                                 'name': away_name,
                                 'displayName': away_name,
                                 'shortDisplayName': away_name,
@@ -15513,7 +15567,11 @@ class SportsMonitor:
                                 raw_bytes = zlib.decompress(raw_bytes)
                             except Exception:
                                 pass
-                        return json.loads(raw_bytes.decode('utf-8', errors='ignore')), None
+                        text = raw_bytes.decode('utf-8', errors='ignore')
+                        payload = json.loads(text)
+                        if SS_DREAMOS:
+                            ss_keep_order(payload.get('content'), 'schedule', text)     # leagues as ESPN lists them
+                        return payload, None
                     except Exception as e:
                         err_str = str(e)
                         is_dns = any(err in err_str for err in ("Name or service not known", "gaierror", "DNSLookupError"))
@@ -15600,7 +15658,7 @@ class SportsMonitor:
                             all_events.append(g)
 
                 if fetch_success_count == 0:
-                    err_msg = "DNS Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu" if dns_error_count > 0 else "Connection Error"
+                    err_msg = "DNS Error: Please set Nameserver (8.8.8.8) in the Network Settings" if dns_error_count > 0 else "Connection Error"
                     reactor.callFromThread(self._on_all_matches_error, req_offset, err_msg)
                     return
 
@@ -15629,7 +15687,7 @@ class SportsMonitor:
                 log_diag("[AllMatches] Fetch error: " + str(e))
                 err_str = str(e)
                 is_dns = any(err in err_str for err in ("Name or service not known", "gaierror", "DNSLookupError"))
-                err_msg = "DNS Error: Please set Nameserver (8.8.8.8) in openVIX Network Menu" if is_dns else "Connection Error"
+                err_msg = "DNS Error: Please set Nameserver (8.8.8.8) in the Network Settings" if is_dns else "Connection Error"
                 reactor.callFromThread(self._on_all_matches_error, req_offset, err_msg)
 
         t = threading.Thread(target=_run)
@@ -15875,7 +15933,7 @@ class SportsMonitor:
                         except Exception as e:
                             log_dbg("[Toast] on_done error: {}".format(e))
                 dlg._overlay_finish = _finish
-                self._overlay_toasts.add(dlg)
+                self._overlay_toasts[id(dlg)] = dlg
                 dlg.show()
                 # Watchdog: never let a stuck overlay block the alert queue
                 reactor.callLater(self.OVERLAY_WATCHDOG_S, lambda d=dlg: (not state['done']) and _finish(d))
@@ -15902,7 +15960,7 @@ class SportsMonitor:
             pass
 
         def _delete():
-            self._overlay_toasts.discard(dlg)
+            self._overlay_toasts.pop(id(dlg), None)
             try:
                 self.session.deleteDialog(dlg)
             except Exception as e:
@@ -15912,7 +15970,7 @@ class SportsMonitor:
     def _close_all_toasts(self):
         """Used on entering standby: take down overlays and drop queued alerts."""
         self.notification_queue = []
-        for dlg in list(self._overlay_toasts):
+        for dlg in list(self._overlay_toasts.values()):
             try:
                 if getattr(dlg, '_overlay_finish', None):
                     dlg.dismiss()
@@ -17728,7 +17786,7 @@ class TeamStandingScreen(Screen):
         # --- SKIN (1600x900 Upgrade) ---
         if self.theme == "ucl":
             bg_color = "#00000000"; top_bar = "#091442"; accent = "#c9a020"
-            self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="League Standings" flags="wfNoBorder" backgroundColor="{bg_color}">
+            self.skin = scale_skin_xml("""<screen position="center,center" size="1600,900" title="League Standings" flags="wfNoBorder" backgroundColor="{bg_color}">
                 <eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" />
                 <eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />
                 <widget name="title" position="0,50" size="1600,40" font="Regular;32" foregroundColor="{accent}" backgroundColor="{top_bar}" transparent="1" halign="center" valign="center" zPosition="5" />
@@ -17736,10 +17794,10 @@ class TeamStandingScreen(Screen):
                 <widget name="standings_list" position="0,160" size="1600,700" scrollbarMode="showNever" transparent="1" zPosition="5" />
                 <widget name="loading" position="0,400" size="1600,100" font="Regular;32" foregroundColor="{accent}" transparent="1" halign="center" zPosition="10" />
                 <widget name="hint" position="0,860" size="1600,30" font="Regular;20" foregroundColor="#888888" transparent="1" halign="center" zPosition="5" />
-            </screen>""")
+            </screen>""".format(bg_color=bg_color, top_bar=top_bar, accent=accent))
         else:
             bg_color = "#38003C"; top_bar = "#28002C"; accent = "#00FF85"
-            self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="League Standings" flags="wfNoBorder" backgroundColor="{bg_color}">
+            self.skin = scale_skin_xml("""<screen position="center,center" size="1600,900" title="League Standings" flags="wfNoBorder" backgroundColor="{bg_color}">
                 <eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" />
                 <eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />
                 <widget name="title" position="0,50" size="1600,40" font="Regular;32" foregroundColor="{accent}" backgroundColor="{top_bar}" transparent="1" halign="center" valign="center" zPosition="5" />
@@ -17747,7 +17805,7 @@ class TeamStandingScreen(Screen):
                 <widget name="standings_list" position="0,160" size="1600,700" scrollbarMode="showNever" transparent="1" zPosition="5" />
                 <widget name="loading" position="0,400" size="1600,100" font="Regular;32" foregroundColor="{accent}" transparent="1" halign="center" zPosition="10" />
                 <widget name="hint" position="0,860" size="1600,30" font="Regular;20" foregroundColor="#888888" transparent="1" halign="center" zPosition="5" />
-            </screen>""")
+            </screen>""".format(bg_color=bg_color, top_bar=top_bar, accent=accent))
 
         self["title"] = Label(_league_name(league_name) if league_name else _t("LEAGUE STANDINGS"))
         self["subtitle"] = Label(_t("STANDINGS"))
@@ -17877,7 +17935,6 @@ class TeamStandingScreen(Screen):
 
         log_dbg("fetch_standings URL: " + standings_url)
 
-        from twisted.web.client import Agent, readBody
         from twisted.web.http_headers import Headers
         from twisted.internet import reactor
         self._standings_url = standings_url
@@ -17888,7 +17945,6 @@ class TeamStandingScreen(Screen):
         d.addErrback(self.on_error)
 
     def on_response(self, response):
-        from twisted.web.client import readBody
         status = response.code
         log_dbg("standings HTTP status: " + str(status))
         if status != 200:
@@ -18054,8 +18110,6 @@ class TeamStandingScreen(Screen):
         def _run():
             try:
                 import urllib.request as _urllib
-                import json
-                import re
 
                 req = _urllib.Request(
                     "https://www.egyptianproleague.com/league/standings",
@@ -18079,7 +18133,7 @@ class TeamStandingScreen(Screen):
                                         clubs.append(it)
                 reactor.callFromThread(self._on_epl_standings, clubs)
             except Exception as e:
-                log_dbg(f"[EPL Standings] Error: {e}")
+                log_dbg("[EPL Standings] Error: {e}".format(e=e))
                 reactor.callFromThread(self._on_epl_standings_error)
 
         import threading as _threading
@@ -18117,7 +18171,7 @@ class TeamStandingScreen(Screen):
             self.current_page = 0
             self.update_display()
         except Exception as e:
-            log_dbg(f"[EPL Standings] Render error: {e}")
+            log_dbg("[EPL Standings] Render error: {e}".format(e=e))
 
     def _on_epl_standings_error(self):
         self["loading"].hide()
@@ -18484,7 +18538,7 @@ class TeamStandingScreen(Screen):
 
         except Exception as e:
             import traceback
-            log_dbg("parse_standings exception: " + str(e) + " | " + traceback.format_exc()[-300:])
+            log_dbg("parse_standings exception: " + str(e) + " | " + str(traceback.format_exc())[-300:])
             self["loading"].setText("Error: " + str(e))
 
 def get_best_streaming_service_type():
@@ -18658,7 +18712,7 @@ def ss_yt_resolve(vid_id, target_res="auto", deep=True):
     result = {"url": "", "headers": {"User-Agent": YT_BROWSER_UA}, "desc": found.get("desc", ""),
               "reason": found.get("reason", ""), "missing": False}
     ways = [found]
-    if deep and not (found.get("hls") or found.get("muxed")):
+    if deep and not SS_DREAMOS and not (found.get("hls") or found.get("muxed")):   # yt-dlp needs Python 3.10
         try:
             found = _yt_dlp(vid_id)
         except Exception as e:
@@ -18670,7 +18724,7 @@ def ss_yt_resolve(vid_id, target_res="auto", deep=True):
         limit = int(target_res) if str(target_res).isdigit() else 1080
         files = sorted(tuple(f) for f in way.get("muxed") or [])
         if way.get("hls"):
-            result["url"] = MatchHighlightsScreen._filter_hls_manifest(None, way["hls"], vid_id, target_res=target_res)
+            result["url"] = _ss_plain(MatchHighlightsScreen._filter_hls_manifest)(None, way["hls"], vid_id, target_res=target_res)
         elif files:
             result["url"] = ([u for h, u in files if h <= limit] or [files[0][1]])[-1]
         result["desc"] = way.get("desc") or result["desc"]
@@ -18691,6 +18745,8 @@ def ss_yt_failed(session, result, on_retry=None):
 
 def is_ytdlp_installed():
     """Checks if yt-dlp or youtube-dl is installed as a Python module or executable binary."""
+    if SS_DREAMOS:
+        return False
     try:
         import importlib
         importlib.invalidate_caches()
@@ -18724,7 +18780,6 @@ def install_video_libraries(session, on_finish=None):
     or via a background thread with progress and status MessageBoxes.
     """
     import sys
-    import os
     if not session:
         return
 
@@ -18834,6 +18889,12 @@ def prompt_install_video_libraries(session, on_finish=None, reason="fail"):
     if not session:
         return
     from Screens.MessageBox import MessageBox
+    if SS_DREAMOS:                           # nothing to install there
+        session.open(MessageBox, u"\u062a\u0639\u0630\u0631 \u062a\u0634\u063a\u064a\u0644 \u0647\u0630\u0627 \u0627\u0644\u0641\u064a\u062f\u064a\u0648. "
+                     u"\u062c\u0631\u0651\u0628 \u0641\u064a\u062f\u064a\u0648 \u0622\u062e\u0631 \u0623\u0648 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0644\u0627\u062d\u0642\u0627\u064b."
+                     if PLUGIN_LANGUAGE == "ar" else "This video could not be played.\nPlease try another one, or try again later.",
+                     MessageBox.TYPE_INFO, timeout=8)
+        return
     if reason == "missing":
         prompt_text = (
             u"المكتبات والأدوات اللازمة لتشغيل ملخصات وأهداف المباريات (yt-dlp) غير متوفرة على جهازك.\n\n"
@@ -18980,7 +19041,6 @@ class SimplePlayer(Screen):
 
         # Use simple downloadPage with Agent for better control?
         # Using twisted.web.client.downloadPage for simplicity as used elsewhere
-        from twisted.web.client import downloadPage
 
         # NEW: Cancel existing prefetch if active
         if self.prefetch_client:
@@ -19112,9 +19172,9 @@ class SimplePlayer(Screen):
             reactor.callLater(2.0, self.play)
 
     def on_event(self, event):
-        # Enhanced event detection (evEOF = 5, evStopped = 8, evUser = 14)
+        # The numbers of these events differ between images, so only enigma's names are used
         log_dbg("[SimplySport] SimplePlayer on_event: {}".format(event))
-        if event == 5:  # ONLY End-Of-File (evStopped is normal during stream connection/buffering)
+        if event == iPlayableService.evEOF:  # ONLY End-Of-File (evStopped is normal during stream connection/buffering)
             if self.is_advancing: return
 
             # Grace period: Ignore EOF if within first 15 seconds (buffering)
@@ -19208,10 +19268,10 @@ class RacingDriverInfoScreen(Screen):
         self.stats_url = ''
 
         self.skin = scale_skin_xml((
-            u'<screen position="center,center" size="1200,800" title="Driver Profile">'
-            u'<widget name="title" position="20,20" size="1160,50" font="Regular;36" foregroundColor="#00FF85" backgroundColor="#000000" transparent="1" halign="center" valign="center" zPosition="1" />'
-            u'<widget name="subtitle" position="20,70" size="1160,30" font="Regular;24" foregroundColor="#FFFFFF" backgroundColor="#000000" transparent="1" halign="center" valign="center" zPosition="1" />'
-            u'<widget name="list" position="20,130" size="1160,650" itemHeight="60" scrollbarMode="showOnDemand" zPosition="2" backgroundColor="#000000" transparent="1" />'
+            u'<screen position="center,center" size="1640,800" title="Driver Profile">'
+            u'<widget name="title" position="20,20" size="1600,50" font="Regular;36" foregroundColor="#00FF85" backgroundColor="#000000" transparent="1" halign="center" valign="center" zPosition="1" />'
+            u'<widget name="subtitle" position="20,70" size="1600,30" font="Regular;24" foregroundColor="#FFFFFF" backgroundColor="#000000" transparent="1" halign="center" valign="center" zPosition="1" />'
+            u'<widget name="list" position="20,130" size="1600,650" itemHeight="60" scrollbarMode="showOnDemand" zPosition="2" backgroundColor="#000000" transparent="1" />'
             u'</screen>'
         ))
 
@@ -19228,7 +19288,8 @@ class RacingDriverInfoScreen(Screen):
         }
 
         self.full_rows = []
-        self["list"] = MenuList([], enableWrapAround=True)
+        self["list"] = MenuList([], enableWrapAround=True, content=eListboxPythonMultiContent)
+        self["list"].l.setFont(0, gFont("SimplySportFont", sf(26)))
         self["list"].l.setItemHeight(sy(60))
 
         self["actions"] = ActionMap(["OkCancelActions"], {
@@ -19730,12 +19791,12 @@ class GameInfoScreen(Screen):
             footer = game_info_footer_xml(top_bar, accent)
             self.skin = wc_gi_skin(WC_GI_TEAM_WIDGETS, skin_widgets, self._wc_team_layout)
         elif False:
-            self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{skin_widgets}{footer}</screen>""")
+            self.skin = scale_skin_xml("""<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{skin_widgets}{footer}</screen>""".format(bg_color=bg_color, top_bar=top_bar, accent=accent, skin_widgets=skin_widgets, footer=footer))
         else:
             bg_color = "#38003C"; top_bar = "#28002C"; accent = "#00FF85"
             skin_widgets = common_widgets.replace("{accent}", accent)
             footer = game_info_footer_xml(top_bar, accent)
-            self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{skin_widgets}{footer}</screen>""")
+            self.skin = scale_skin_xml("""<screen position="center,center" size="1600,900" title="Game Stats" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{skin_widgets}{footer}</screen>""".format(bg_color=bg_color, top_bar=top_bar, accent=accent, skin_widgets=skin_widgets, footer=footer))
 
         self["h_name"] = Label(""); self["a_name"] = Label("")
         self["h_score"] = Label(""); self["a_score"] = Label("")
@@ -19757,7 +19818,7 @@ class GameInfoScreen(Screen):
         if getattr(self, '_wc_team_layout', False):
             self.items_per_page = 12   # v7.6 World Cup: 600 px list
 
-        self["actions"] = ActionMap(["SetupActions", "ColorActions", "DirectionActions", "WizardActions", "InfobarSeekActions", "InfobarBouquetActions"], {
+        self["actions"] = ActionMap(["SetupActions", "ColorActions", "DirectionActions", "WizardActions", "InfobarSeekActions", "ChannelSelectBaseActions"], {
             "cancel": self.close, "green": self.close, "ok": self.handle_ok, "back": self.close,
             "yellow": self.open_leaderboard,
             "blue": self.toggle_follow,
@@ -20375,7 +20436,7 @@ class GameInfoScreen(Screen):
                             self["countdown_label"].setText(count_str)
                             offset = datetime.datetime.now() - datetime.datetime.utcnow()
                             dt_local = dt + offset
-                            self["start_time_label"].setText(dt_local.strftime("%a %d/%m %H:%M"))
+                            self["start_time_label"].setText(ss_strftime(dt_local, "%a %d/%m %H:%M"))
                 else:
                     self["h_score"].setText(snap['h_score_str'])
                     self["a_score"].setText(snap['a_score_str'])
@@ -20635,16 +20696,16 @@ class GameInfoScreen(Screen):
                             vid_url = yt_m.group(1) if yt_m else v_raw
                             id_m = re.search(r'(?:embed/|v=|youtu\.be/)([a-zA-Z0-9_-]{11})', vid_url)
                             yt_id = id_m.group(1) if id_m else ""
-                            final_url = f"https://www.youtube.com/watch?v={yt_id}" if yt_id else vid_url
+                            final_url = "https://www.youtube.com/watch?v={yt_id}".format(yt_id=yt_id) if yt_id else vid_url
                             if final_url and v_title:
                                 videos.append({'title': v_title, 'url': final_url, 'yt_id': yt_id})
                 except Exception as ve:
-                    log_dbg(f"[EPL GameInfo] Videos fetch error: {ve}")
+                    log_dbg("[EPL GameInfo] Videos fetch error: {ve}".format(ve=ve))
 
                 from twisted.internet import reactor
                 reactor.callFromThread(self.parse_epl_details, raw_html, videos)
             except Exception as e:
-                log_dbg(f"[EPL GameInfo] Fetch error: {e}")
+                log_dbg("[EPL GameInfo] Fetch error: {e}".format(e=e))
                 from twisted.internet import reactor
                 reactor.callFromThread(self.error_details, e)
 
@@ -20697,10 +20758,10 @@ class GameInfoScreen(Screen):
                 self["stadium_name"].setText(stadium)
 
             # Logos
-            h_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png" if h_id else ""
-            a_logo = f"https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png" if a_id else ""
-            if h_logo: self.download_logo(h_logo, "h_logo", f"soccer_{h_id}")
-            if a_logo: self.download_logo(a_logo, "a_logo", f"soccer_{a_id}")
+            h_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{h_id}.png".format(h_id=h_id) if h_id else ""
+            a_logo = "https://semedia.filgoal.com/Photos/Team/Medium/{a_id}.png".format(a_id=a_id) if a_id else ""
+            if h_logo: self.download_logo(h_logo, "h_logo", "soccer_{h_id}".format(h_id=h_id))
+            if a_logo: self.download_logo(a_logo, "a_logo", "soccer_{a_id}".format(a_id=a_id))
 
             self.full_rows = []
 
@@ -21354,7 +21415,7 @@ class GameInfoScreen(Screen):
                         try:
                             offset = datetime.datetime.now() - datetime.datetime.utcnow()
                             dt_local = dt + offset
-                            time_str = dt_local.strftime("%a %d/%m %H:%M")
+                            time_str = ss_strftime(dt_local, "%a %d/%m %H:%M")
                             self["start_time_label"].setText(time_str)
                         except: self["start_time_label"].setText(str(match_date))
                     else:
@@ -21595,7 +21656,7 @@ class GameInfoScreen(Screen):
         for bt in (data.get('boxscore', {}) or {}).get('teams', []) or []:
             side = sides.get(str(bt.get('team', {}).get('id', ''))) or {'home': 'h', 'away': 'a'}.get(bt.get('homeAway'))
             if side:
-                tstats[side] = dict((s.get('name', ''), s.get('displayValue', '')) for s in bt.get('statistics', []) or [] if isinstance(s, dict))
+                tstats[side] = collections.OrderedDict((s.get('name', ''), s.get('displayValue', '')) for s in bt.get('statistics', []) or [] if isinstance(s, dict))
         if tstats:
             h, a = tstats.get('h', {}), tstats.get('a', {})
 
@@ -22029,7 +22090,6 @@ class GameInfoScreen(Screen):
                         if not raw: return ""
                         if raw in STAT_NAME_MAP:
                             return STAT_NAME_MAP[raw]
-                        import re
                         cleaned = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', raw)
                         return cleaned.title()
 
@@ -23261,10 +23321,10 @@ class GoalToast(OverlayToastMixin, Screen):
         # Register with monitor for live basketball updates
         global_sports_monitor.current_toast = self
         self["league"] = Label(_league_name(league_text))
-        self["home"] = Label(home_text)
-        self["away"] = Label(away_text)
-        self["score"] = Label(score_text)
-        self["scorer"] = Label(scorer_text)
+        self["home"] = SSFitLabel(home_text, 32, 17)
+        self["away"] = SSFitLabel(away_text, 32, 17)
+        self["score"] = SSFitLabel(score_text, 26, 16)
+        self["scorer"] = SSFitLabel(scorer_text, 21, 14)
 
         self["rc_img"] = Pixmap()
         self["h_logo"] = Pixmap()
@@ -24062,9 +24122,9 @@ class FavTeamToast(OverlayToastMixin, Screen):
 
         self["header"]    = Label(header_lbl)
         self["countdown"] = Label(countdown)
-        self["home"]      = Label(home_name)
+        self["home"]      = SSFitLabel(home_name, 34, 19, "SimplySportFont")
         self["vs"]        = Label("VS")
-        self["away"]      = Label(away_name)
+        self["away"]      = SSFitLabel(away_name, 34, 19, "SimplySportFont")
         self["league"]    = Label(u"{} \u2022 {}".format(league_name, ko_str) if ko_str else league_name)
         self["channel"]   = Label(channel_lbl)
         self["h_logo"]    = Pixmap()
@@ -24182,7 +24242,7 @@ class LeagueSelector(Screen):
         self["list"].l.setFont(0, gFont("SimplySportFont", sf(28)))
         self["list"].l.setItemHeight(sy(50))
 
-        self["key_red"] = Label(_t("Update Leagues") if mode == "multi" else (_t("Mark Favorites") if mode == "single" else _t("Cancel")))
+        self["key_red"] = SSFitLabel(_t("Update Leagues") if mode == "multi" else (_t("Mark Favorites") if mode == "single" else _t("Cancel")), 28, 18, "SimplySportFont")
         self["key_green"] = Label(_t("Save"))
         if mode == "single":
             info_txt = _t("RED: Fav  |  8: Key 8  |  OK: Select")
@@ -24398,7 +24458,6 @@ class LeagueSelector(Screen):
 
     def download_league_logos(self):
         """Asynchronously load and download league logos in background without blocking screen opening"""
-        from twisted.web.client import downloadPage
         needs_refresh = False
         for sorted_idx, original_idx in enumerate(self.sorted_indices):
             url = DATA_SOURCES[original_idx][1]
@@ -31625,7 +31684,7 @@ class TeamRostersScreen(Screen):
                 from twisted.internet import reactor
                 reactor.callFromThread(self._on_epl_data, raw_html)
             except Exception as e:
-                log_dbg(f"[EPL Rosters] Fetch error: {e}")
+                log_dbg("[EPL Rosters] Fetch error: {e}".format(e=e))
                 from twisted.internet import reactor
                 reactor.callFromThread(self._on_error, e)
 
@@ -31701,7 +31760,7 @@ class TeamRostersScreen(Screen):
             self.scorer_goals = scorer_goals
 
         except Exception as e:
-            log_dbg(f"[EPL Rosters] Parse error: {e}")
+            log_dbg("[EPL Rosters] Parse error: {e}".format(e=e))
             h_p, h_s, a_p, a_s = [], [], [], []
 
         if not h_p and not a_p:
@@ -32319,7 +32378,7 @@ class SimpleSportsMiniBar2(Screen):
             if os.path.exists(rc_path) and LoadPixmap:
                 self.rc_pixmap = LoadPixmap(cached=True, path=rc_path)
         except: pass
-        self.league_colors = {"ENG": 0x00ff85, "ESP": 0xff4b4b, "ITA": 0x008fd7, "GER": 0xd3010c, "FRA": 0xdae025, "UCL": 0xc9a020, "WC": 0xc9a020, "FIFA": 0xc9a020, "UEL": 0xff8800, "NBA": 0xC9082A, "NFL": 0x013369}
+        self.league_colors = collections.OrderedDict([("ENG", 0x00ff85), ("ESP", 0xff4b4b), ("ITA", 0x008fd7), ("GER", 0xd3010c), ("FRA", 0xdae025), ("UCL", 0xc9a020), ("WC", 0xc9a020), ("FIFA", 0xc9a020), ("UEL", 0xff8800), ("NBA", 0xC9082A), ("NFL", 0x013369)])
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions"], {
             "cancel": self.close,
             "ok":     self.open_team_rosters,
@@ -32746,7 +32805,7 @@ class AthleteProfileScreen(Screen):
             <widget name="loading" position="0,400" size="1600,100" font="Regular;32" foregroundColor="{accent}" transparent="1" halign="center" zPosition="10" />
         """.replace("{accent}", accent)
 
-        self.skin = scale_skin_xml(f"""<screen position="center,center" size="1600,900" title="Player Profile" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{common_widgets}</screen>""")
+        self.skin = scale_skin_xml("""<screen position="center,center" size="1600,900" title="Player Profile" flags="wfNoBorder" backgroundColor="{bg_color}"><eLabel position="0,0" size="1600,150" backgroundColor="{top_bar}" zPosition="0" /><eLabel position="0,150" size="1600,4" backgroundColor="{accent}" zPosition="1" />{common_widgets}</screen>""".format(bg_color=bg_color, top_bar=top_bar, accent=accent, common_widgets=common_widgets))
 
         self["match_title"] = Label(_t("PLAYER PROFILE"))
         self["a_name"] = Label(athlete_name)
@@ -33637,7 +33696,6 @@ _SCAN_PERFECT   = 0.92   # score at which we stop scanning early
 
 
 def _normalize_name(name):
-    import re
     return re.sub(r'[^a-z0-9]', '', name.lower())
 
 
@@ -33718,7 +33776,6 @@ def _scan_bouquet_for_name(name, country=None):
     Typical ARM hardware: 20 000-entry bouquet set → 0.3–0.6 s.
     """
     from difflib import SequenceMatcher
-    import os
 
     bq_dir = u'/etc/enigma2/'
 
@@ -33739,7 +33796,6 @@ def _scan_bouquet_for_name(name, country=None):
                     country = country.decode('utf-8', 'ignore')
                 except Exception:
                     pass
-            import re
             norm = re.sub(u'[^a-z0-9]', u'', country.lower())
             lstv_codes.add(norm)
             for alias in _BS_COUNTRY_MAP.get(norm, ()):
@@ -33776,7 +33832,6 @@ def _scan_bouquet_for_name(name, country=None):
 
             is_country_bq = False
             if lstv_codes:
-                import re
                 slug = re.sub(u'[^a-z0-9]', u' ',
                               fname.lower()
                                   .replace(u'userbouquet.', u'')
@@ -33925,7 +33980,6 @@ def get_search_keywords(text):
 
     # specialized fix for common prefixes like "Real Madrid" -> "Madrid" is handled by stop words
     # Clean and split
-    import re
     clean = re.sub(r'[^\w\s]', ' ', text.lower())
     words = clean.split()
 
@@ -33954,7 +34008,6 @@ def normalize_text(text):
     }
 
     import unicodedata
-    import re
     # Lowercase
     t = text.lower()
 
@@ -33987,7 +34040,7 @@ def _build_epgimport_channel_map():
     Returns dict: { 'channelid.epg': ['1:0:1:xxxx:...', ...], ... }
     """
     global _EPGIMPORT_CHANNEL_MAP
-    import xml.etree.ElementTree as ET
+    ET = _ss_etree()
 
     channel_map = {}
     epg_root = "/etc/epgimport"
@@ -34032,7 +34085,7 @@ def _scan_epgimport_xmltv(h_words, a_words, l_words, match_time_ts):
     Uses iterative parsing to keep memory low. Returns list of tuples:
         [(sref_str, channel_name, display_title, cat_color, score), ...]
     """
-    import xml.etree.ElementTree as ET
+    ET = _ss_etree()
     import gzip
     import calendar
     import datetime
@@ -34186,7 +34239,6 @@ def _scan_epgimport_xmltv(h_words, a_words, l_words, match_time_ts):
                                     # Try to get channel name from service handler
                                     ch_display = ch_id.split('.')[0].replace('_', ' ').title()
                                     try:
-                                        from enigma import eServiceReference, eServiceCenter
                                         svc = eServiceCenter.getInstance()
                                         if svc:
                                             info = svc.info(eServiceReference(sref))
@@ -34682,7 +34734,7 @@ def xmltv_local_copy(url, progress=None, cancelled=None):
         resp.close()
         if total and got < total:
             raise IOError("incomplete download ({} of {} bytes)".format(got, total))
-        os.replace(part, path)
+        os.rename(part, path)
         return path
     except Exception as e:
         log_dbg("XMLTV download failed: {}".format(e))
@@ -34703,7 +34755,6 @@ def _epg_quick_channel_for_match(home_name, away_name, league_name, kick_off_ts,
     Intentionally lightweight — called from the main thread just before showing the toast.
     """
     try:
-        from enigma import eEPGCache, eServiceReference
         import time as _t
 
         epg = eEPGCache.getInstance()
@@ -34815,7 +34866,6 @@ class LiveScoreCZScreen(Screen):
         self.play_animation = False
         self.current_frame_idx = 0
         try:
-            import os
             from Tools.Directories import resolveFilename, SCOPE_PLUGINS
             arena_dir = resolveFilename(SCOPE_PLUGINS, "Extensions/SimplySports/Arena")
             boot_flag = "/tmp/.simplysports_arena_booted"
@@ -34958,7 +35008,7 @@ class LiveScoreCZScreen(Screen):
                 "blue": self.toggle_follow_match,
             }, -1)
 
-        self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "EPGSelectActions", "EventViewActions", "InfobarBouquetActions", "NumberActions"],
+        self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "EPGSelectActions", "EventViewActions", "ChannelSelectBaseActions", "NumberActions"],
             {
                 "cancel": self.handle_cancel,
                 "ok": self.handle_ok,
@@ -35050,7 +35100,7 @@ class LiveScoreCZScreen(Screen):
                     break
         except (ValueError, IndexError): pass
 
-        SimpleSportsScreen.search_and_display_epg(self, home, away, league_name, now)
+        _ss_plain(SimpleSportsScreen.search_and_display_epg)(self, home, away, league_name, now)
 
     def update_clock(self):
         try:
@@ -35187,7 +35237,7 @@ class LiveScoreCZScreen(Screen):
             day_label = _t("Today") + "  " + today_str
         else:
             target_date = datetime.date.today() + datetime.timedelta(days=self.day_offset)
-            day_name = target_date.strftime("%A")
+            day_name = ss_strftime(target_date, "%A")
             date_str = target_date.strftime("%d/%m/%Y")
             if self.day_offset == -1:
                 day_label = _t("Yesterday") + "  " + date_str
@@ -35614,7 +35664,6 @@ class LiveScoreCZScreen(Screen):
 
 
 def parse_livescore_cz_match(html_data):
-    import re
     # Parse Title info (teams and abbreviations)
     title_pattern = re.compile(
         r'<title>([A-Z0-9]+)\s+.*?\s+([A-Z0-9]+)\s*\|\s*(.*?)\s*-\s*(.*?)</title>',
@@ -35713,11 +35762,11 @@ def parse_livescore_cz_match(html_data):
             
             # Determine team
             side = "home"
-            if f"[{away_code}]" in inc_text:
+            if "[{away_code}]".format(away_code=away_code) in inc_text:
                 side = "away"
-            elif f"[{home_code}]" in inc_text:
+            elif "[{home_code}]".format(home_code=home_code) in inc_text:
                 side = "home"
-            elif f"[{away_team[:3].upper()}]" in inc_text:
+            elif "[{}]".format(away_team[:3].upper()) in inc_text:
                 side = "away"
                 
             incidents.append({
@@ -35740,7 +35789,6 @@ def parse_livescore_cz_match(html_data):
         "incidents": incidents
     }
 def parse_livescore_cz_lineups(html_data):
-    import re
     team_matches = list(re.finditer(r'<h4><a[^>]*>(.*?)</a></h4>', html_data))
     if not team_matches:
         team_matches = list(re.finditer(r'<h4>(.*?)</h4>', html_data))
@@ -35871,7 +35919,6 @@ def parse_livescore_cz_h2h(html_data):
       P2 – flexible: bare date (DD.MM.YYYY) followed by teams and any <a>score</a>
            (handles Flashscore redirect links and pages without class attributes)
     """
-    import re
     results = []
 
     # Pattern 1: date in <span>, score in <a class="...">
@@ -35981,7 +36028,7 @@ def StatListEntry(stat_name, home_val, away_val, theme_mode):
     A proportional ratio bar is drawn beneath the values when both sides
     are numeric (plain numbers or percentages).
     """
-    import re as _re
+    _re = re
     if theme_mode == "ucl":
         col_lbl  = WC_GOLD2; col_val = 0xffffff
         col_bar_h= 0x4a7fd4; col_bar_a= 0x8b1a1a
@@ -36398,7 +36445,6 @@ class LiveScoreCZGameInfoScreen(Screen):
                 html_main = html_main.decode('utf-8', errors='ignore')
 
             # Extract feedSign from window.config
-            import re
             fsign_match = re.search(r'"feedSign"\s*:\s*"([^"]+)"', html_main)
             fsign = fsign_match.group(1) if fsign_match else "SW9D1eZo"  # Fallback signature
 
@@ -36628,7 +36674,6 @@ class LiveScoreCZGameInfoScreen(Screen):
 
 
 def parse_livescore_cz_standings(html_data):
-    import re
     tbody_match = re.search(r'<tbody>(.*?)</tbody>', html_data, re.IGNORECASE | re.DOTALL)
     if not tbody_match:
         return []
@@ -37077,10 +37122,10 @@ class LiveScoreFollowToast(OverlayToastMixin, Screen):
 
         Screen.__init__(self, session)
         self["league"] = Label(self.league_name.upper())
-        self["home"] = Label(self.home_team if PLUGIN_LANGUAGE == "ar" else self.home_team.upper())
-        self["away"] = Label(self.away_team if PLUGIN_LANGUAGE == "ar" else self.away_team.upper())
-        self["score"] = Label(self.score)
-        self["scorer"] = Label(self.notification_text)
+        self["home"] = SSFitLabel(self.home_team if PLUGIN_LANGUAGE == "ar" else self.home_team.upper(), 32, 17)
+        self["away"] = SSFitLabel(self.away_team if PLUGIN_LANGUAGE == "ar" else self.away_team.upper(), 32, 17)
+        self["score"] = SSFitLabel(self.score, 26, 16)
+        self["scorer"] = SSFitLabel(self.notification_text, 21, 14)
 
         self.timer = eTimer()
         safe_connect(self.timer, self.dismiss)
@@ -37120,6 +37165,13 @@ class OnePageStep(object):
         except Exception:
             return 0
 
+    def _open_list(self):
+        """The list, or None when the screen was closed while one of the timers was still due."""
+        try:
+            return self._get_list()
+        except Exception:
+            return None
+
     def settle(self):
         """Remember where the cursor rests."""
         try:
@@ -37138,7 +37190,9 @@ class OnePageStep(object):
 
     def _settle_or_hold(self):
         if self._holding():
-            lst = self._get_list()
+            lst = self._open_list()
+            if lst is None:
+                return
             if lst.getSelectedIndex() != self._target:
                 lst.moveToIndex(self._target)      # an extra jump: undo it
                 if self._on_done:
@@ -37184,7 +37238,9 @@ class OnePageStep(object):
             return
         pre, up, before_page = self._job
         self._job = None
-        lst = self._get_list()
+        lst = self._open_list()
+        if lst is None:
+            return
         cur = lst.getSelectedIndex()
         n = self._count()
         handled = False
@@ -37698,7 +37754,7 @@ class SimpleSportsScreen(Screen):
         # v7.5: nav keys re-centre themselves on their coloured line when the text changes
         self["key_red"] = SSNavLabel(_t("League List"), self, "red"); self["key_green"] = SSNavLabel(_t("Mini Bar"), self, "green"); self["key_yellow"] = SSNavLabel(_t("Livescore.cz"), self, "yellow"); self["key_blue"] = SSNavLabel(_t("Fans Zone"), self, "blue")
         self["key_epg"] = SSNavLabel(_t("Info/EPG: Channels"), self, "epg")
-        self["key_ch"] = Label(_t("< > / << >> Browse Days"))
+        self["key_ch"] = Label(_ss_day_keys())
         self["list"].onSelectionChanged.append(self.on_selection_changed)
 
         if not self.is_vnext_theme:
@@ -37724,7 +37780,7 @@ class SimpleSportsScreen(Screen):
         safe_connect(self.ai_ticker_timer, self._advance_ai_ticker)
 
         log_dbg("SimpleSportsScreen: Registering ActionMap...")
-        self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "DirectionActions", "MenuActions", "EPGSelectActions", "InfobarEPGActions", "InfobarActions", "InfobarBouquetActions", "InfobarSeekActions", "GlobalActions", "NumberActions"],
+        self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "DirectionActions", "MenuActions", "EPGSelectActions", "InfobarEPGActions", "InfobarActions", "ChannelSelectBaseActions", "InfobarSeekActions", "GlobalActions", "NumberActions"],
             {
                 "cancel": self.close,
                 "red": self.open_league_menu,
@@ -38419,7 +38475,7 @@ class SimpleSportsScreen(Screen):
             today = getattr(self.monitor, "ch_day_offset", 0) == 0
             try:
                 day = datetime.date.today() + datetime.timedelta(days=getattr(self.monitor, "ch_day_offset", 0))
-                day_lbl = _t("TODAY") if today else u"%s %s %s" % (_t(day.strftime("%A"))[:3], day.strftime("%d"), _t(day.strftime("%B"))[:3])
+                day_lbl = _t("TODAY") if today else u"%s %s %s" % (_t(ss_strftime(day, "%A"))[:3], day.strftime("%d"), _t(ss_strftime(day, "%B"))[:3])
             except Exception:
                 day_lbl = u""
             self._wc_show(WC_DB_WIDGETS, False)
@@ -38975,9 +39031,9 @@ class SimpleSportsScreen(Screen):
                 elif getattr(self.monitor, 'ch_day_offset', 0) != 0:
                     offset = self.monitor.ch_day_offset
                     target = datetime.date.today() + datetime.timedelta(days=offset)
-                    day_name = _t(target.strftime("%A"))
+                    day_name = _t(ss_strftime(target, "%A"))
                     day_num = target.strftime("%d")
-                    month_name = _t(target.strftime("%B"))
+                    month_name = _t(ss_strftime(target, "%B"))
                     if PLUGIN_LANGUAGE == "ar":
                         d_txt = u"{} {} {}".format(day_name, day_num, month_name)
                     else:
@@ -39170,8 +39226,8 @@ class SimpleSportsScreen(Screen):
         offset = self.monitor.ch_day_offset
         if offset != 0:
             target     = datetime.date.today() + datetime.timedelta(days=offset)
-            day_name   = _t(target.strftime("%A"))
-            month_name = _t(target.strftime("%B"))
+            day_name   = _t(ss_strftime(target, "%A"))
+            month_name = _t(ss_strftime(target, "%B"))
             day_num    = target.strftime("%d")
             if PLUGIN_LANGUAGE == "ar":
                 date_label = u"{} {} {}".format(day_name, day_num, month_name)
@@ -39320,7 +39376,6 @@ class SimpleSportsScreen(Screen):
             self.pending_downloads.append((url, target_path, filename))
             return
         self.active_downloads.add(filename)
-        from twisted.web.client import downloadPage
         headers = {b'User-Agent': b'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
         downloadPage(url.encode('utf-8'), target_path, headers=headers, timeout=10).addCallback(self.download_finished, filename, target_path).addErrback(self.download_failed, filename)
 
@@ -39396,7 +39451,6 @@ class SimpleSportsScreen(Screen):
             url, target_path, filename = self.pending_downloads.pop(0)
             if filename not in self.active_downloads and filename not in self.monitor.logo_path_cache:
                 self.active_downloads.add(filename)
-                from twisted.web.client import downloadPage
                 headers = {b'User-Agent': b'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
                 downloadPage(url.encode('utf-8'), target_path, headers=headers, timeout=10).addCallback(self.download_finished, filename, target_path).addErrback(self.download_failed, filename)
 
@@ -39515,8 +39569,6 @@ class SimpleSportsScreen(Screen):
 
     def search_and_display_epg(self, home, away, league, match_time_ts, target_event=None):
         from Screens.MessageBox import MessageBox
-        import os
-        from enigma import eServiceReference, eEPGCache
 
         epg = eEPGCache.getInstance()
         if not epg:
@@ -40801,7 +40853,6 @@ class SimpleSportsScreen(Screen):
             self.session.open(MessageBox, msg, MessageBox.TYPE_INFO, timeout=3)
         elif action == "api_key":
             try:
-                from Screens.VirtualKeyBoard import VirtualKeyBoard
                 title_str = u"\u0623\u062f\u062e\u0644 \u0645\u0641\u062a\u0627\u062d API:" if PLUGIN_LANGUAGE == "ar" else "Enter AI API Key:"
                 self.session.openWithCallback(self.ai_key_entered, VirtualKeyBoard,
                     title=title_str, text=m.ai_api_key)
@@ -40910,7 +40961,6 @@ class SimpleSportsScreen(Screen):
         act, key = selection[1]
         if act == "add":
             try:
-                from Screens.VirtualKeyBoard import VirtualKeyBoard
                 self.session.openWithCallback(self.ai_key_added, VirtualKeyBoard,
                     title=_ai_txt("Enter AI API Key:", u"\u0623\u062f\u062e\u0644 \u0645\u0641\u062a\u0627\u062d API:"), text="")
             except Exception:
@@ -41046,7 +41096,6 @@ class SimpleSportsScreen(Screen):
 
     def open_voter_name_input(self):
         try:
-            from Screens.VirtualKeyBoard import VirtualKeyBoard
             title_str = u"\u0623\u062f\u062e\u0644 \u0627\u0633\u0645 \u0627\u0644\u0645\u0635\u0648\u0651\u062a:" if PLUGIN_LANGUAGE == "ar" else "Enter your SS-Voter name:"
             self.session.openWithCallback(self.voter_name_entered, VirtualKeyBoard, title=title_str, text=self.monitor.voter_name)
         except Exception:
@@ -41740,11 +41789,11 @@ class SimpleSportsScreen(Screen):
         try:
             offset = self.monitor.ch_day_offset
             if offset == 0:
-                self["key_ch"].setText(_t("< > / << >> Browse Days"))
+                self["key_ch"].setText(_ss_day_keys())
             else:
                 target     = datetime.date.today() + datetime.timedelta(days=offset)
-                day_name   = _t(target.strftime("%A"))
-                month_name = _t(target.strftime("%B"))
+                day_name   = _t(ss_strftime(target, "%A"))
+                month_name = _t(ss_strftime(target, "%B"))
                 day_num    = target.strftime("%d")
                 if PLUGIN_LANGUAGE == "ar":
                     date_label = u"{} {} {}".format(day_name, day_num, month_name)
@@ -41790,21 +41839,26 @@ class SimpleSportsScreen(Screen):
 
     def start_update(self, answer):
         if answer:
-            if self.monitor.remote_config.get("update_whole_repo", False):
+            if self.monitor.remote_config.get("update_whole_repo", False) and not SS_DREAMOS:
                 self["league_title"].setText(_t("FETCHING FILE LIST..."))
                 tree_url = "https://api.github.com/repos/Ahmed-Mohammed-Abbas/SimplySports/git/trees/main?recursive=1"
                 getPage(tree_url.encode('utf-8')).addCallback(self._got_file_tree).addErrback(self.update_fail)
             else:
                 self["league_title"].setText(_t("DOWNLOADING UPDATE..."))
                 local_path = resolveFilename(SCOPE_PLUGINS, "Extensions/SimplySports/plugin.py")
-                self._update_files = [("plugin.py", local_path)]
+                self._update_files = [("plugin.py", local_path + ".new")]
+                self._update_silent = False      # whoever starts an update is told how it ended
+                if os.path.exists(local_path + ".new"):
+                    os.remove(local_path + ".new")
+                if SS_DREAMOS:
+                    from .dreamos import update_files
+                    self._update_files = update_files(os.path.dirname(local_path))
                 self._update_index = 0
-                self._update_total = 1
+                self._update_total = len(self._update_files)
                 self._download_next_file(None)
 
     def _got_file_tree(self, data):
         try:
-            import json
             tree_data = json.loads(data.decode('utf-8'))
             files_to_download = []
             for item in tree_data.get('tree', []):
@@ -41850,9 +41904,38 @@ class SimpleSportsScreen(Screen):
         downloadPage(url.encode('utf-8'), target).addCallback(self._download_next_file).addErrback(self._skip_file)
 
     def _skip_file(self, error):
+        if self._update_files[self._update_index - 1][0] == "dreamos.py" and SS_DREAMOS:
+            self._update_index = self._update_total       # the other files are no use without this one
         self._download_next_file(None)
 
+    def _install_update(self):
+        """The new files came in as <file>.new; they replace the installed ones only if they are complete.
+        Returns '' or what went wrong."""
+        name, new = self._update_files[-1]
+        try:
+            if SS_DREAMOS:
+                from .dreamos import finish_update
+                self._update_total, problem = finish_update(os.path.dirname(new))
+                return problem
+            if not new.endswith(".new"):
+                return ""                       # the whole repository is written file by file
+            with open(new, "rb") as f:
+                if b"\ndef Plugins(" not in f.read()[-8000:]:
+                    return name + " is incomplete"
+            os.rename(new, new[:-4])
+            return ""
+        except Exception as e:
+            return str(e)
+
     def _final_update_success(self, data):
+        problem = self._install_update()
+        if problem:
+            log_dbg("[Update] not installed: " + problem)
+            msg = (u"\u062a\u0639\u0630\u0631 \u062a\u062b\u0628\u064a\u062a \u0627\u0644\u062a\u062d\u062f\u064a\u062b. \u0644\u0645 \u064a\u062a\u063a\u064a\u0631 \u0623\u064a \u0645\u0644\u0641."
+                   if PLUGIN_LANGUAGE == "ar" else "The update could not be installed. Nothing was changed.")
+            self.session.open(MessageBox, msg, MessageBox.TYPE_ERROR)
+            self.update_header()
+            return
         msg = (u"\u0627\u0643\u062a\u0645\u0644 \u0627\u0644\u062a\u062d\u062f\u064a\u062b! %d \u0645\u0644\u0641\u0627\u062a \u0645\u062d\u0645\u0651\u0644\u0629.\n\u0623\u0639\u062f \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0648\u0627\u062c\u0647\u0629." % self._update_total
                 if PLUGIN_LANGUAGE == "ar" else
                 "Update complete! %d files downloaded.\nRestart GUI to apply." % self._update_total)
@@ -42036,7 +42119,6 @@ def _scrape_satelliweb_feeds(today_str):
             import urllib.request as _ur
         except ImportError:
             import urllib2 as _ur
-        import re
         import datetime as _dt
 
         url = "https://www.satelliweb.com/index.php?section=livef&langue=en"
@@ -42052,8 +42134,11 @@ def _scrape_satelliweb_feeds(today_str):
         text_content = re.sub(r'<(br|tr|/tr|p|/p|div|/div|h\d|/h\d|li|/li|td|/td)[^>]*>', '\n', html, flags=re.IGNORECASE)
         text_content = re.sub(r'<[^>]+>', ' ', text_content)
         try:
-            import html as html_lib
-            text_content = html_lib.unescape(text_content)
+            if SS_DREAMOS:
+                text_content = html_unescape(text_content)
+            else:
+                import html as html_lib
+                text_content = html_lib.unescape(text_content)
         except ImportError:
             text_content = text_content.replace('&#8505;', 'ℹ').replace('&#x2139;', 'ℹ').replace('&nbsp;', ' ')
         
@@ -42445,11 +42530,9 @@ class BroadcastingChannelsScreen(Screen):
                     url = link['href']
                     break
 
-            from twisted.web.client import getPage
             getPage(url.encode('utf-8'), timeout=10, headers={b'User-Agent': b'curl/7.68.0'}).addCallback(self._parse_extended_broadcasters).addErrback(self._broadcasters_err)
 
     def _parse_extended_broadcasters(self, data):
-        import json
         try:
             parsed = json.loads(data)
             comps = parsed.get('header', {}).get('competitions', [{}])[0]
@@ -42645,7 +42728,6 @@ class BroadcastingChannelsScreen(Screen):
         try:
             from Screens.TimerEntry import TimerEntry
             from RecordTimer import RecordTimerEntry
-            from enigma import eServiceReference
 
             begin = self.match_time_ts
             end = begin + 7200
@@ -42659,7 +42741,11 @@ class BroadcastingChannelsScreen(Screen):
                 else:
                     name = raw_name
 
-            timer = RecordTimerEntry(eServiceReference(sref), begin, end, name, desc, None, False, True, 0)
+            if SS_DREAMOS:
+                from .dreamos import make_timer_entry
+                timer = make_timer_entry(eServiceReference(sref), begin, end, name, desc)
+            else:
+                timer = RecordTimerEntry(eServiceReference(sref), begin, end, name, desc, None, False, True, 0)
             self.session.open(TimerEntry, timer)
         except Exception as e:
             self.session.open(MessageBox, "Error creating timer: " + str(e), MessageBox.TYPE_ERROR)
@@ -42771,7 +42857,7 @@ class BroadcastingChannelsScreen(Screen):
         The online guide is downloaded as .gz to a local copy first (see
         xmltv_local_copy), instead of being parsed off the network under a 45 s
         cut-off that stopped big guides part-way."""
-        import xml.etree.ElementTree as ET
+        ET = _ss_etree()
 
         def _to_unicode(s):
             if isinstance(s, bytes):
@@ -42781,7 +42867,7 @@ class BroadcastingChannelsScreen(Screen):
         win = (m_time - BROADCAST_WINDOW_BEFORE_S, m_time + BROADCAST_WINDOW_AFTER_S) if m_time else None
         t_start = time.time()
         channels = {}          # ch_id -> display_name
-        matched_channels = {}  # ch_id -> source_label
+        matched_channels = collections.OrderedDict()  # ch_id -> source_label
 
         for source in sources:
             if self._xmltv_cancel or self._xmltv_partial:
@@ -43013,7 +43099,6 @@ class BroadcastingChannelsScreen(Screen):
                 import urllib.request as _ur
             except ImportError:
                 import urllib2 as _ur
-            import re
 
             m3u_text = None
             for url in URLS:
@@ -43205,7 +43290,6 @@ class BroadcastingChannelsScreen(Screen):
         if not stream_url:
             return ''
         try:
-            from enigma import eEPGCache, eServiceReference
             epg = eEPGCache.getInstance()
             now = int(time.time())
 
@@ -43466,7 +43550,6 @@ class BroadcastingChannelsScreen(Screen):
         except ImportError:
             import urllib2 as _ur
             import urllib as _up
-        import re
         import sys
         is_py2 = sys.version_info[0] < 3
 
@@ -43649,7 +43732,6 @@ class BroadcastingChannelsScreen(Screen):
             url_ac = u"https://cdnapi.livesoccertv.com/autocomplete.php?q=" + _safe_quote(q_text) + u"&iso=iq"
             log_step("Try {}: Autocomplete ('{}' -> {})".format(idx, q_text, url_ac))
             try:
-                import json
                 res = _get(url_ac, is_json=True)
                 if not res:
                     continue
@@ -43829,6 +43911,8 @@ class BroadcastingChannelsScreen(Screen):
     def _livesoccertv_err(self, failure):
         """Called on main thread if the Stage 1 background thread raises."""
         self._livesoccertv_search_running = False
+        if "hint" not in self:               # the screen was closed in the meantime
+            return
         self._livesoccertv_channels = None
         self["key_blue"].setText(_t("Find in Bouquets"))
         self["hint"].setText(_t("LSTV search failed"))
@@ -45430,7 +45514,6 @@ def main(session, **kwargs):
     def gateway(*_args):
         # Gateway Check:
         if not global_sports_monitor.install_registered and (not global_sports_monitor.voter_name or global_sports_monitor.voter_name == "Anonymous"):
-            from Screens.VirtualKeyBoard import VirtualKeyBoard
             session.openWithCallback(
                 on_name_entered,
                 VirtualKeyBoard,
@@ -46173,7 +46256,6 @@ class LeaderboardScreen(Screen):
         threading.Thread(target=_fetch).start()
 
     def on_data_received(self, html):
-        import json
         try:
             if isinstance(html, bytes):
                 html = html.decode('utf-8')
@@ -46475,7 +46557,7 @@ class LeadersArenaScreen(Screen):
         self.onClose.append(self._on_close)
 
         self["actions"] = ActionMap(
-            ["OkCancelActions", "ColorActions", "DirectionActions", "EPGSelectActions", "InfobarBouquetActions"], {
+            ["OkCancelActions", "ColorActions", "DirectionActions", "EPGSelectActions", "ChannelSelectBaseActions"], {
                 "cancel": lambda: self.close(None),
                 "red": lambda: self.close(None),
                 "ok": self.key_ok,
@@ -46778,7 +46860,7 @@ class PersonalProfileScreen(Screen):
     def _format_timestamp(ts):
         try:
             import time as _time
-            return _time.strftime("%d %b", _time.localtime(int(ts)))
+            return ss_strftime(datetime.datetime.fromtimestamp(int(ts)), "%d %b")
         except Exception:
             return ""
 
@@ -47281,7 +47363,7 @@ class WatchPartyScreen(Screen):
 
         for zone in ("h", "n", "a"):
             for s in range(_WP_SLOTS):
-                self["r_{}_{}".format(zone, s)] = Label(u"")
+                self["r_{}_{}".format(zone, s)] = SSFitLabel(u"", 31, 18)
                 self["ri_{}_{}".format(zone, s)] = Pixmap()
 
         # ── ActionMap: number keys + cancel + blue ────────────────────────
@@ -47418,7 +47500,7 @@ class WatchPartyScreen(Screen):
         then match feed activity lines against both team name tokens.
         Returns the best-matching feed name string, or None.
         """
-        import re as _re
+        _re = re
         feeds = _scrape_satelliweb_feeds(today_str)
         if not feeds:
             return None
@@ -47719,11 +47801,7 @@ class WatchPartyScreen(Screen):
         value = choice[1] if (choice and choice[1] in ("H", "N", "A")) else "N"
         self._my_cheer = value
         self._save_cheer_choice(value)
-        threading.Thread(
-            target=self._push_cheer_async,
-            args=(value,),
-            daemon=True
-        ).start()
+        _start_daemon(self._push_cheer_async, value)
 
     def _push_cheer_async(self, value):
         """Background thread: PUT cheer choice to Firebase party_cheer node."""
@@ -47748,10 +47826,7 @@ class WatchPartyScreen(Screen):
 
     def _fetch_cheer_counts(self):
         """Background fetch of party_cheer/{match_id} to update zone fan counts."""
-        threading.Thread(
-            target=self._fetch_cheer_counts_async,
-            daemon=True
-        ).start()
+        _start_daemon(self._fetch_cheer_counts_async)
 
     def _fetch_cheer_counts_async(self):
         try:
@@ -48083,7 +48158,6 @@ class WatchPartyScreen(Screen):
         text = clean_ai_text(text)
         if not text:
             return
-        import re
         clean = re.sub(r'\s+', u' ', text.strip())
         # Strip any AI-generated markdown artefacts
         clean = re.sub(r'[*_#`]', u'', clean).strip()
@@ -48451,7 +48525,7 @@ class WatchPartyScreen(Screen):
         active_uids_this_poll = set()
         max_ts_this_poll      = self._last_seen_ts   # Step 1: cursor advance
 
-        for _fb_key, entry in data.items():
+        for _fb_key, entry in sorted(data.items()):        # Firebase keys: oldest first
             if not isinstance(entry, dict):
                 continue
 
@@ -49069,7 +49143,7 @@ def search_dailymotion_live(home_en, away_en, lang="en"):
         _quote = _urllib_parse.quote
     except ImportError:
         import urllib2 as _urllib_req
-        import urllib as _urllib_parse
+        from . import dreamos as _urllib_parse
         _quote = _urllib_parse.quote
 
     try:
@@ -49148,7 +49222,7 @@ def _search_finished_match_highlights(home_en, away_en, home_ar=None, away_ar=No
         _quote = _urllib_parse.quote
     except ImportError:
         import urllib2 as _urllib_req
-        import urllib as _urllib_parse
+        from . import dreamos as _urllib_parse
         _quote = _urllib_parse.quote
 
     try:
@@ -49312,7 +49386,7 @@ def _search_finished_match_highlights(home_en, away_en, home_ar=None, away_ar=No
 
     # 1. Query Official Broadcaster RSS Feeds (Zero Auth, Instant)
     try:
-        import xml.etree.ElementTree as _ET
+        _ET = _ss_etree()
         rss_ns = {'atom': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015'}
         h_low_en = h_clean_en.lower()
         a_low_en = a_clean_en.lower()
@@ -49572,7 +49646,7 @@ def _search_live_match_streams(home_en, away_en, home_ar=None, away_ar=None, lea
         _quote = _urllib_parse.quote
     except ImportError:
         import urllib2 as _urllib_req
-        import urllib as _urllib_parse
+        from . import dreamos as _urllib_parse
         _quote = _urllib_parse.quote
 
     try:
@@ -50685,7 +50759,7 @@ class MatchHighlightsScreen(Screen):
             try:
                 with open(tmp_target, "wb") as f:
                     f.write(data)
-                os.replace(tmp_target, png_path)
+                os.rename(tmp_target, png_path)
                 return png_path
             except Exception:
                 pass
@@ -50732,7 +50806,7 @@ class MatchHighlightsScreen(Screen):
 
         if converted and os.path.exists(tmp_target):
             try:
-                os.replace(tmp_target, png_path)
+                os.rename(tmp_target, png_path)
                 return png_path
             except Exception:
                 pass
@@ -50861,7 +50935,7 @@ class MatchHighlightsScreen(Screen):
 
             lines = content.splitlines()
             header_lines = []
-            audio_groups = {}
+            audio_groups = collections.OrderedDict()
             audio_rank = {}
 
             # 1. Parse header lines and map all available audio rendition groups
@@ -51115,7 +51189,10 @@ class MatchHighlightsScreen(Screen):
         # 2. Player Routing based on user configuration
         if player_choice == "movieplayer":
             try:
-                from Screens.InfoBar import MoviePlayer
+                if SS_DREAMOS:
+                    from .dreamos import StreamPlayer as MoviePlayer
+                else:
+                    from Screens.InfoBar import MoviePlayer
                 log_diag("[PLAYER_LAUNCH_EXEC] Opening Screens.InfoBar.MoviePlayer")
                 self.session.openWithCallback(self._on_player_closed, MoviePlayer, service)
                 log_dbg("[MatchHighlights] Successfully launched Screens.InfoBar.MoviePlayer")
@@ -51146,6 +51223,8 @@ class MatchHighlightsScreen(Screen):
 
         else:  # "auto"
             try:
+                if SS_DREAMOS:
+                    raise ImportError("not used on DreamOS")
                 from Plugins.Extensions.YouTube.YouTubeUi import YouTubePlayer
                 log_diag("[PLAYER_LAUNCH_AUTO] Attempting YouTubePlayer")
                 self.session.openWithCallback(self._on_player_closed, YouTubePlayer, service=service, current=yt_current)
@@ -51156,7 +51235,10 @@ class MatchHighlightsScreen(Screen):
                 log_dbg("[MatchHighlights] YouTubePlayer not available: {}".format(e))
 
             try:
-                from Screens.InfoBar import MoviePlayer
+                if SS_DREAMOS:
+                    from .dreamos import StreamPlayer as MoviePlayer
+                else:
+                    from Screens.InfoBar import MoviePlayer
                 log_diag("[PLAYER_LAUNCH_AUTO] Attempting Screens.InfoBar.MoviePlayer")
                 self.session.openWithCallback(self._on_player_closed, MoviePlayer, service)
                 log_dbg("[MatchHighlights] Successfully launched Screens.InfoBar.MoviePlayer")

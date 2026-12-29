@@ -13,10 +13,13 @@ this file only turns those into cards, in the plugin's own order:
     entry[27], [28]     win chances                       entry[30]            side that just scored
     entry[32]           goals, cards, venue, TV and news of the match
 """
-from __future__ import absolute_import
+from __future__ import absolute_import, unicode_literals
 import re
 from . import globe
 from .strings import tr
+import sys
+if sys.version_info[0] < 3:
+    from ...dreamos import *            # DreamOS (Python 2.7): see dreamos.py
 
 STAR = u"\u2605"
 STATE_GROUP = {"live": "LIVE", "done": "FINISHED", "soon": "UPCOMING"}

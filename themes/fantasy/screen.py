@@ -16,7 +16,7 @@ WIDGET POOL
 IF ANYTHING GOES WRONG
     during setup, the parent's skin stays in place and the user simply sees the default theme.
 """
-from __future__ import absolute_import, division
+from __future__ import absolute_import, division, unicode_literals
 import datetime
 import os
 import re
@@ -30,9 +30,13 @@ from Components.Pixmap import Pixmap
 from ... import plugin as P
 from . import ASSETS, FOLDER, cards, globe, option, pictures, strings
 from .globe import ARABIC_ROOM, ARABIC_SPOTS, NAME_ROOM, SIDE_SPOTS, SPOTS
+import sys
+if sys.version_info[0] < 3:
+    from ...dreamos import *            # DreamOS (Python 2.7): see dreamos.py
 
 FONT = "SimplySportFont"
 now = getattr(time, "monotonic", time.time)
+date_name = getattr(P, "ss_strftime", lambda when, fmt: when.strftime(fmt))     # names of days and months (plugin 7.8)
 
 BALL_RADIUS, BALL_BOX = 432.0, 876.0        # design px: the ball's outline and the size of its picture
 CREST, SIDE = 96.0, 0.62                    # crest on the front card; size of the side cards
@@ -770,7 +774,7 @@ class GlobeMixin(object):
         if off == 0:
             return tr("TODAY")
         d = datetime.date.today() + datetime.timedelta(days=off)
-        day, month = tr(d.strftime("%A")), tr(d.strftime("%B"))
+        day, month = tr(date_name(d, "%A")), tr(date_name(d, "%B"))
         if P.PLUGIN_LANGUAGE == "ar":
             return u"%s %s %s" % (day, d.strftime("%d"), month)
         return (u"%s %s %s" % (day[:3], d.strftime("%d"), month[:3])).upper()

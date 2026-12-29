@@ -12,7 +12,7 @@ To add a theme: create a folder with these names in its __init__.py and list it 
     main_screen()            Screen class to open instead of SimpleSportsScreen
     open_options(screen)     its own settings menu (Settings > "<TITLE> Theme Style")
 """
-from __future__ import absolute_import
+from __future__ import absolute_import, unicode_literals
 import importlib
 
 THEMES = ("fantasy",)

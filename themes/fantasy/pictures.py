@@ -5,12 +5,15 @@ Ball frames are 8-bit PNGs (0.34 MB each in memory, a quarter of a 32-bit pictur
 loaded while a Fantasy screen is open. Crests come as 500 px files; ePicLoad scales them to
 exactly the size they are shown at, which costs a receiver 20 - 40 ms per crest. That is why
 the screen asks for them ahead of time and never waits for one while the ball is moving."""
-from __future__ import absolute_import, division
+from __future__ import absolute_import, division, unicode_literals
 import collections
 import os
 import time
 from enigma import ePicLoad, getDesktop
 from Tools.LoadPixmap import LoadPixmap
+import sys
+if sys.version_info[0] < 3:
+    from ...dreamos import *            # DreamOS (Python 2.7): see dreamos.py
 
 _frames = {}                              # path -> pixmap
 _crests = collections.OrderedDict()       # (path, size) -> (pixmap, decoder, file time); least recently used first

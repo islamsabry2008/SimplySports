@@ -23,8 +23,11 @@ ENDLESS BALL
     Only the panels near the front are ever readable, so the match shown on a panel is
     chosen while that panel is behind the ball. 1 match or 150, the ball just keeps turning.
 """
-from __future__ import absolute_import, division
+from __future__ import absolute_import, division, unicode_literals
 import math
+import sys
+if sys.version_info[0] < 3:
+    from ...dreamos import round        # DreamOS (Python 2.7): see dreamos.py
 
 STEP = math.acos(math.sqrt(5.0) / 3.0)          # 41.81 deg: hexagon centre to the next hexagon centre
 LONG = math.pi - STEP                           # 138.19 deg: over the black pentagon to the next one
